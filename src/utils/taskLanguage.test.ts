@@ -2,6 +2,15 @@ import { Language } from "../types/task";
 import { resolveTaskLanguage } from "./taskLanguage";
 
 describe("resolveTaskLanguage", () => {
+  it.each(["python", " PYTHON ", "python3", "py"])(
+    "normalizes Python launcher alias %s to the .py editor",
+    (alias) => expect(resolveTaskLanguage("390066", alias)).toBe(Language.PY),
+  );
+
+  it("falls back to the supported task language for unrecognized values", () => {
+    expect(resolveTaskLanguage("390066", "unknown")).toBe(Language.PY);
+  });
+
   it.each(["230001", "230073", "330001", "330052"])(
     "defaults Java course task %s to Java",
     (taskId) => {

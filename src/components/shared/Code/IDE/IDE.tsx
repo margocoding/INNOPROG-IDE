@@ -16,6 +16,7 @@ import { clearSubmittedTaskCodeDraft, readTaskCodeDraft, taskCodeDraftKey, write
 import { Answer, Language, Task } from "../../../../types/task";
 import { postToParent, resolveParentOrigin } from "../../../../utils/parentMessaging";
 import {
+  normalizeTaskLanguage,
   resolveConfigurationTaskLanguage,
   resolveTaskLanguage,
 } from "../../../../utils/taskLanguage";
@@ -215,7 +216,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     fixedConfigurationLanguage || metadataConfigurationLanguage;
   const language =
     configurationLanguage ||
-    (lesson?.revision ? webSocketData?.language || lesson.language : undefined) ||
+    (lesson?.revision ? normalizeTaskLanguage(webSocketData?.language || lesson.language) : null) ||
+    normalizeTaskLanguage(task?.editor_language) ||
     resolveTaskLanguage(taskId, searchParams.get("lang"));
   const suppliedAnswerId = searchParams.get("answer_id")?.trim() || "";
   // Saved code belongs to the verified user and task. Direct task links may
