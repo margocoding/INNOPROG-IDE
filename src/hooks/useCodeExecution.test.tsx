@@ -236,6 +236,7 @@ describe("useCodeExecution", () => {
       task: { has_multiple_tests: false, answers: [{ hint: "" }] },
     });
 
+    expect(result.current.embeddedTaskGrading).toBe("manual");
     await act(() => result.current.handleRunCode());
 
     expect(mockedApi.runCode).toHaveBeenCalledWith(
@@ -273,6 +274,7 @@ describe("useCodeExecution", () => {
     });
 
 		let runPromise!: Promise<void>;
+		expect(result.current.embeddedTaskGrading).toBe("automatic");
 		await act(async () => {
 			runPromise = result.current.handleRunCode();
 			await Promise.resolve();
@@ -314,6 +316,7 @@ describe("useCodeExecution", () => {
 			},
 		});
 
+		expect(result.current.embeddedTaskGrading).toBe("direct");
 		await act(() => result.current.handleRunCode());
 
 		expect(mockedApi.checkTaskAnswer).toHaveBeenCalled();

@@ -31,6 +31,7 @@ const serviceMessage = (error: any): string | null =>
 	([502, 503, 504].includes(error?.response?.status) ? SERVICE_UNAVAILABLE : null);
 
 export type ExecutionAction = "run" | "submit";
+export type EmbeddedTaskGradingMode = "direct" | "automatic" | "manual";
 
 export interface OutputMismatch {
 	emoji?: string;
@@ -140,26 +141,20 @@ export const useCodeExecution = ({
 		};
 	};
 
+	const selectedAnswer = getSelectedAnswer();
+	const hasPublicTaskExample = Boolean(
+		taskId && (selectedAnswer?.output?.trim() ||
+			(task?.input_file && typeof selectedAnswer?.output === "string")) &&
+		(selectedAnswer?.input != null || task?.has_public_example === true)
+	);
+	const singleEmbeddedCheck = Boolean(isInIframe && taskId && task?.has_multiple_tests === false);
+	const shouldAutoSubmitAfterPublicTest = singleEmbeddedCheck && hasPublicTaskExample;
+	const shouldSubmitWithoutRun = singleEmbeddedCheck && !hasPublicTaskExample && language !== Language.SQL;
+	const embeddedTaskGrading: EmbeddedTaskGradingMode = shouldSubmitWithoutRun ? "direct"
+		: shouldAutoSubmitAfterPublicTest ? "automatic" : "manual";
+
 	const handleRunCode = async () => {
-		const selectedAnswer = getSelectedAnswer();
-		const hasPublicTaskExample = Boolean(
-			taskId && (selectedAnswer?.output?.trim() ||
-				(task?.input_file && typeof selectedAnswer?.output === "string")) &&
-			(selectedAnswer?.input != null || task?.has_public_example === true)
-		);
-		const shouldAutoSubmitAfterPublicTest = Boolean(
-			isInIframe &&
-			taskId &&
-			task?.has_multiple_tests === false &&
-			hasPublicTaskExample
-		);
-		if (
-			isInIframe &&
-			taskId &&
-			task?.has_multiple_tests === false &&
-			!hasPublicTaskExample &&
-			language !== Language.SQL
-		) {
+		if (shouldSubmitWithoutRun) {
 			await onSendCheck();
 			return;
 		}
@@ -405,6 +400,7 @@ export const useCodeExecution = ({
 	return {
 		isRunning: executionAction !== null,
 		executionAction,
+		embeddedTaskGrading,
 		checkProgress,
 		outputMismatch,
 		programOutput,

@@ -342,7 +342,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     else onClose();
   };
 
-  const { isRunning, executionAction, checkProgress, outputMismatch, programOutput, outputImages, sqlResults, handleRunCode: runCode, onSendCheck, setCurrentCode } =
+  const { isRunning, executionAction, embeddedTaskGrading, checkProgress, outputMismatch, programOutput, outputImages, sqlResults, handleRunCode: runCode, onSendCheck, setCurrentCode } =
     useCodeExecution({
       currentAnswer,
       sqliteWorkspace,
@@ -1328,11 +1328,11 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           isRunning={isRunning || consoleExecution.isRunning || shared.isRunning}
           hideBusyIndicator={isOpen && submitResult === "no_data"}
           blockedReason={lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
-            ? "Синхронизируем редактор…"
+            ? "Синхронизируем редактор"
             : taskId && initialCodeLoadFailed
             ? "Решение не загружено"
             : taskId && (!taskDataReady || !initialCodeReady)
-            ? "Загружаем задание…"
+            ? "Загружаем задание"
             : undefined}
           activeTab={activeTab}
           language={language}
@@ -1343,6 +1343,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           desktopTaskMode={desktopTaskMode}
           compactEmbedded={isEmbeddedApp && !hostExpanded}
           submitOnly={isConfigurationMode}
+          taskGradingMode={isEmbeddedApp && taskId && !roomId ? embeddedTaskGrading : undefined}
           onPrimaryAction={runPrimaryAction}
         />
       </div>

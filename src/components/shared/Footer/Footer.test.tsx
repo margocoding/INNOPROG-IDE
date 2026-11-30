@@ -26,7 +26,7 @@ describe("Footer", () => {
     render(<Footer {...values} taskId="10030" blockedReason="Решение не загружено" />);
     const button = screen.getByRole("button", { name: "Решение не загружено" });
     expect(button).toBeDisabled();
-    expect(screen.queryByText("Выполняется…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Выполняется")).not.toBeInTheDocument();
     fireEvent.click(button);
     expect(values.onRunCode).not.toHaveBeenCalled();
   });
@@ -49,7 +49,7 @@ describe("Footer", () => {
     const button = screen.getByRole("button", { name: "Выполнить" });
     fireEvent.click(button);
     expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleName("Выполняется…");
+    expect(button).toHaveAccessibleName("Выполняется");
     expect(button.querySelector(".ide-footer-run-spinner")).toBeInTheDocument();
     await act(async () => finish());
     expect(button.querySelector(".ide-footer-run-spinner")).not.toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("Footer", () => {
     render(<Footer {...props()} status="success" taskId="1" onSubmitCheck={onSubmitCheck} />);
     const button = screen.getByRole("button", { name: "Отправить на проверку" });
     fireEvent.click(button);
-    expect(button).toHaveAccessibleName("Отправляется…");
+    expect(button).toHaveAccessibleName("Отправляется");
     expect(button).toBeDisabled();
     await act(async () => finish());
     expect(button).toHaveAccessibleName("Отправить на проверку");
@@ -72,9 +72,9 @@ describe("Footer", () => {
   it("shows sending when an automatic submission starts during a run", () => {
     const values = { ...props(), taskId: "1", isRunning: true };
     const { rerender } = render(<Footer {...values} executionAction="run" />);
-    expect(screen.getByRole("button", { name: "Выполняется…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Выполняется" })).toBeDisabled();
     rerender(<Footer {...values} executionAction="submit" />);
-    expect(screen.getByRole("button", { name: "Отправляется…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Отправляется" })).toBeDisabled();
   });
 
   it("handles HTML task and hides standalone HTML controls", () => {
@@ -148,4 +148,42 @@ it('announces verified counters and removes them after execution', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Проверено 8 из 26');
   rerender(<Footer {...props()} checkProgress={{ completed: 26, total: 26 }} />);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+describe("embedded task grading actions", () => {
+  it("keeps both manual actions visible and enables only the action allowed by the gate", async () => {
+    const values = { ...props(), taskId: "590004", taskGradingMode: "manual" as const };
+    const { rerender } = render(<Footer {...values} />);
+    const run = screen.getByRole("button", { name: "Запустить" });
+    const submit = screen.getByRole("button", { name: "Отправить на проверку" });
+    expect(run).toBeEnabled();
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    expect(values.onSubmitCheck).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.click(run); });
+    expect(values.onRunCode).toHaveBeenCalledTimes(1);
+    expect(values.onSubmitCheck).not.toHaveBeenCalled();
+
+    rerender(<Footer {...values} status="success" />);
+    expect(run).toBeDisabled();
+    expect(submit).toBeEnabled();
+    await act(async () => { fireEvent.click(submit); });
+    expect(values.onSubmitCheck).toHaveBeenCalledTimes(1);
+
+    rerender(<Footer {...values} status="error" />);
+    expect(run).toBeEnabled();
+    expect(submit).toBeDisabled();
+  });
+
+  it.each([
+    ["direct", "Отправить на проверку"],
+    ["automatic", "Запустить и проверить"],
+  ] as const)("uses one accurately labelled action for %s checks", async (taskGradingMode, name) => {
+    const onPrimaryAction = jest.fn().mockResolvedValue(undefined);
+    render(<Footer {...props()} taskId="590004" taskGradingMode={taskGradingMode} onPrimaryAction={onPrimaryAction} />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+    expect(onPrimaryAction).toHaveBeenCalledTimes(1);
+  });
 });

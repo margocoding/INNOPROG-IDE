@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Button } from "@heroui/react";
 import "./Footer.css";
-import type { ExecutionAction } from "../../../hooks/useCodeExecution";
+import type { EmbeddedTaskGradingMode, ExecutionAction } from "../../../hooks/useCodeExecution";
 import { isDesktop } from "../../../utils/platform";
 
 interface FooterProps {
@@ -23,6 +23,7 @@ interface FooterProps {
   desktopTaskMode?: boolean;
   compactEmbedded?: boolean;
   submitOnly?: boolean;
+  taskGradingMode?: EmbeddedTaskGradingMode;
   onPrimaryAction?: () => Promise<void>;
 }
 
@@ -45,20 +46,24 @@ const Footer: React.FC<FooterProps> = ({
   desktopTaskMode = false,
   compactEmbedded = false,
   submitOnly = false,
+  taskGradingMode,
   onPrimaryAction,
 }) => {
   const actionPendingRef = useRef(false);
   const [pendingAction, setPendingAction] = useState<ExecutionAction | null>(null);
   const busy = isRunning || pendingAction !== null;
   const isHtmlMode = language === "html";
-  const isSubmitOnlyMode = isHtmlMode || submitOnly;
+  const isConfigurationSubmit = isHtmlMode || submitOnly;
+  const isDirectGrading = taskGradingMode === "direct" && !isConfigurationSubmit;
+  const isSubmitOnlyMode = isConfigurationSubmit || isDirectGrading;
   const hasTask = Boolean(taskId);
+  const showSeparateActions = hasTask && taskGradingMode === "manual" && !isSubmitOnlyMode;
   const isSubmitAction = isSubmitOnlyMode || (status === "success" && hasTask);
   const action = isSubmitAction ? "submit" : "run";
   const busyAction = executionAction ?? pendingAction ?? action;
 
-  const handleButtonClick = async () => {
-    if (isRunning || blockedReason || actionPendingRef.current) return;
+  const handleButtonClick = async (requestedAction = action) => {
+    if (requestedAction !== action || isRunning || blockedReason || actionPendingRef.current) return;
 
     actionPendingRef.current = true;
     setPendingAction(action);
@@ -99,11 +104,37 @@ const Footer: React.FC<FooterProps> = ({
           desktopTaskMode ? "md:flex-row" : "lg:flex-row"
         }`}
       >
-        <div className={`flex w-full items-center gap-3 ${desktopTaskMode ? "md:w-auto" : "lg:w-auto"}`}>
+        <div className={`flex w-full items-center gap-3 ${showSeparateActions ? "flex-wrap" : ""} ${desktopTaskMode ? "md:w-auto" : "lg:w-auto"}`}>
         {runModeSelector}
+        {showSeparateActions ? (
+          <div className="ide-footer-task-actions" role="group" aria-label="Действия с решением">
+            <Button
+              onPress={() => handleButtonClick("run")}
+              disabled={busy || Boolean(blockedReason) || isSubmitAction}
+              aria-busy={busy && busyAction === "run"}
+              aria-keyshortcuts={onPrimaryAction && !isSubmitAction ? "Control+Enter Meta+Enter" : undefined}
+              color="success"
+              className="ide-footer-primary text-white"
+            >
+              {busy && busyAction === "run" && !hideBusyIndicator && <span className="ide-output-spinner ide-footer-run-spinner shrink-0" aria-hidden="true" />}
+              {blockedReason || (busy && busyAction === "run" ? "Выполняется" : "Запустить")}
+            </Button>
+            <Button
+              onPress={() => handleButtonClick("submit")}
+              disabled={busy || Boolean(blockedReason) || !isSubmitAction}
+              aria-busy={busy && busyAction === "submit"}
+              aria-keyshortcuts={onPrimaryAction && isSubmitAction ? "Control+Enter Meta+Enter" : undefined}
+              color="secondary"
+              className="ide-footer-primary ide-footer-submit"
+            >
+              {busy && busyAction === "submit" && !hideBusyIndicator && <span className="ide-output-spinner ide-footer-run-spinner shrink-0" aria-hidden="true" />}
+              {busy && busyAction === "submit" ? "Отправляется" : "Отправить на проверку"}
+            </Button>
+          </div>
+        ) : (
         <div className={runModeSelector ? "ide-footer-primary-frame" : "contents"}>
         <Button
-          onPress={handleButtonClick}
+          onPress={() => handleButtonClick()}
           disabled={busy || Boolean(blockedReason)}
           aria-busy={busy}
           aria-keyshortcuts={onPrimaryAction ? "Control+Enter Meta+Enter" : undefined}
@@ -134,8 +165,10 @@ const Footer: React.FC<FooterProps> = ({
               />
             </svg>}
           {blockedReason || (busy
-            ? busyAction === "submit" ? "Отправляется…" : "Выполняется…"
-            : isSubmitOnlyMode
+            ? busyAction === "submit" ? "Отправляется" : "Выполняется"
+            : isDirectGrading
+            ? "Отправить на проверку"
+            : isConfigurationSubmit
             ? "Отправить решение"
             : status === "success" && taskId
             ? desktopTaskMode
@@ -146,9 +179,10 @@ const Footer: React.FC<FooterProps> = ({
                 </>
               )
               : "Отправить на проверку"
-            : "Выполнить")}
+            : taskGradingMode === "automatic" ? "Запустить и проверить" : "Выполнить")}
         </Button>
         </div>
+        )}
         {isRunning && checkProgress && (
           <span role="status" aria-live="polite" className="shrink-0 whitespace-nowrap text-sm text-default-600">
             Проверено {checkProgress.completed} из {checkProgress.total}

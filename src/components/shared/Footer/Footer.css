@@ -58,3 +58,16 @@
   outline: 2px solid #5939a1;
   outline-offset: 2px;
 }
+
+.ide-footer-task-actions {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 8px;
+}
+
+.ide-footer-task-actions .ide-footer-primary {
+  width: 100%;
+  min-width: 0;
+}
