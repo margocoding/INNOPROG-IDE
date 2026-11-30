@@ -213,7 +213,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       ? task.editor_language
       : null;
   const configurationLanguage =
-    fixedConfigurationLanguage || metadataConfigurationLanguage;
+    metadataConfigurationLanguage || fixedConfigurationLanguage;
   const language =
     configurationLanguage ||
     (lesson?.revision ? normalizeTaskLanguage(webSocketData?.language || lesson.language) : null) ||

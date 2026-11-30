@@ -502,10 +502,11 @@ describe("IDE", () => {
 
   it.each([
     ["360145", "dockerfile"],
+    ["360154", "yaml"],
     ["360156", "yaml"],
   ])(
     "submits task %s as %s with Ctrl+Enter without running it",
-    async (taskId) => {
+    async (taskId, language) => {
       window.history.replaceState(
         {},
         "",
@@ -521,6 +522,7 @@ describe("IDE", () => {
       render(<IDE telegramId="123" />);
       await screen.findByText("Docker configuration");
       await screen.findByText("saved");
+      expect(screen.getByTestId("editor")).toHaveAttribute("data-language", language);
       await waitFor(() => expect(screen.getByRole("contentinfo")).toHaveAttribute(
         "data-action-disabled",
         "false",

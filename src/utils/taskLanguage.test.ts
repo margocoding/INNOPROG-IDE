@@ -31,7 +31,7 @@ describe("resolveTaskLanguage", () => {
     (taskId) => expect(resolveTaskLanguage(taskId, null)).toBe(Language.DOCKERFILE),
   );
 
-  it.each(["360156", "360168"])(
+  it.each(["360154", "360156", "360168"])(
     "defaults Compose task %s to YAML",
     (taskId) => expect(resolveTaskLanguage(taskId, null)).toBe(Language.YAML),
   );

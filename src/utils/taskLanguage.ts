@@ -18,11 +18,11 @@ export const resolveConfigurationTaskLanguage = (
 ): Language | null => {
   const numericTaskId = Number(taskId);
   if (!Number.isInteger(numericTaskId)) return null;
+  if (numericTaskId === 360154 || (numericTaskId >= 360156 && numericTaskId <= 360168)) {
+    return Language.YAML;
+  }
   if (numericTaskId >= 360145 && numericTaskId <= 360155) {
     return Language.DOCKERFILE;
-  }
-  if (numericTaskId >= 360156 && numericTaskId <= 360168) {
-    return Language.YAML;
   }
   return null;
 };
