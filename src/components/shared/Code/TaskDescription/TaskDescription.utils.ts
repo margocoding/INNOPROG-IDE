@@ -536,7 +536,13 @@ export const processTaskDescription = (description: string, language = "text"): 
 				hasCapitalizedFirstTextCharacter = true;
 			}
 
-			renderedParts.push(renderedTag);
+			if (token.shouldRender && token.tagName === "table") {
+				renderedParts.push(token.isClosing
+					? `${renderedTag}</div>`
+					: `<div class="task-description-table-scroll" role="region" aria-label="Таблица в условии" tabindex="0">${renderedTag}`);
+			} else {
+				renderedParts.push(renderedTag);
+			}
 			continue;
 		}
 

@@ -8,6 +8,19 @@ import TaskDescription from "./TaskDescription";
 jest.mock("../../../../utils/platform", () => ({ isDesktop: () => true }));
 
 describe("processTaskDescription", () => {
+	it("keeps protocol field names as code inside a scrollable table", () => {
+		const container = document.createElement("div");
+		container.innerHTML = processTaskDescription(
+			"<p>Проверьте <code>protocol</code>.</p><table><thead><tr><th>Поле</th></tr></thead>"
+			+ "<tbody><tr><td><code>population</code></td></tr></tbody></table>",
+		);
+		const region = container.querySelector('[role="region"]');
+		expect(region?.getAttribute("tabindex")).toBe("0");
+		expect(region?.querySelector("table th")?.textContent).toBe("Поле");
+		expect(region?.querySelector("table td code")?.textContent).toBe("population");
+		expect(container.querySelector("p code")?.textContent).toBe("protocol");
+	});
+
 	it("removes inline IDE monospace formatting hint from task descriptions", () => {
 		const description = `Реализуйте функцию
 
