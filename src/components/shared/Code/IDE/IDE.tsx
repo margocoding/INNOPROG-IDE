@@ -1,7 +1,7 @@
 import { LessonSelection, RoomLessonState } from '../../../../types/roomLesson';
 import { CodeIcon, TerminalIcon, InputIcon } from '../ConsoleSection/ConsoleIcons';
 import ConsoleSection from '../ConsoleSection/ConsoleSection';
-import { sharedOutputChunks, useSharedRoomConsole, type RunMode, type SharedConsoleSnapshot } from '../../../../hooks/useSharedRoomConsole';
+import { MAX_SHARED_SQL_BYTES, SHARED_SQL_TOO_LARGE, sharedOutputChunks, useSharedRoomConsole, type RunMode, type SharedConsoleSnapshot } from '../../../../hooks/useSharedRoomConsole';
 import SharedConsoleIntro from '../../Room/Settings/SharedConsoleIntro';
 import { useConsoleExecution, CONSOLE_LANGUAGES } from '../../../../hooks/useConsoleExecution';
 import { extractPasteRoomCode } from "../../../../utils/pasteTaskWrappers";
@@ -375,7 +375,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     if (shared.enabled !== undefined) setSelectedRunMode(current => current ?? (shared.enabled ? 'console' : 'batch'));
   }, [shared.enabled]);
   const [dismissedRun, setDismissedRun] = useState<string>();
-  const [batchPhase, setBatchPhase] = useState<'running' | 'finished'>();
+  const [batchRun, setBatchRun] = useState<{ id: string; phase: 'running' | 'finished' }>();
   const standaloneEditor = !taskId && !roomId;
   const consoleAvailable = !taskId && CONSOLE_LANGUAGES.has(language);
   const [detachedDraft, setDetachedDraft] = useState<typeof shared.detachedRun>();
@@ -389,7 +389,15 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const sharedRun = shared.run?.id === dismissedRun || shared.run?.id === shared.detachedRun?.id ? null : shared.run;
   const sharedConsoleRun = sharedRun?.mode === 'console' ? sharedRun : null;
   const sharedBatchRun = sharedRun?.mode === 'batch' ? sharedRun : null;
-  const sharedBatchObserver = Boolean(sharedBatchRun && sharedBatchRun.id !== shared.startedRunId);
+  const sharedBatchObserver = Boolean(sharedBatchRun &&
+    (sharedBatchRun.id !== shared.startedRunId || sharedBatchRun.snapshot.state === 'error'));
+  const useSharedBatchOutput = sharedBatchObserver || Boolean(sharedBatchRun && shared.isRunning);
+  const observedBatch = useSharedBatchOutput ? sharedBatchRun?.snapshot.batch : undefined;
+  const ownsSharedBatch = Boolean(sharedBatchRun && !sharedBatchObserver);
+  const sharedSqlLimitExceeded = useMemo(() => Boolean(ownsSharedBatch &&
+    sqlResults.length && !outputMismatch &&
+    new TextEncoder().encode(JSON.stringify(sqlResults)).length > MAX_SHARED_SQL_BYTES),
+  [ownsSharedBatch, sqlResults, outputMismatch]);
   const runMode = sharedRun?.mode ?? selectedRunMode ?? (shared.enabled ? 'console' : 'batch');
   const consoleMode = Boolean(sharedConsoleRun) || (consoleAvailable && runMode === 'console');
   const displayConsole = sharedConsoleRun ? {
@@ -418,7 +426,10 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   useEffect(() => {
     if (shared.run && seenRun.current !== shared.run.id) {
       seenRun.current = shared.run.id;
-      if (shared.isRunning) setActiveTab('output');
+      if (shared.isRunning || shared.run.mode === 'batch') {
+        setActiveTab('output');
+        setOutputCollapsed(false);
+      }
     }
   }, [shared.run, shared.isRunning]);
 
@@ -430,12 +441,13 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       await runCode();
       return;
     }
-    if (!await startSharedRun('batch')) return;
-    setBatchPhase('running');
+    const id = await startSharedRun('batch');
+    if (!id) return;
+    setBatchRun({ id, phase: 'running' });
     try {
       await runCode();
     } finally {
-      setBatchPhase('finished');
+      setBatchRun({ id, phase: 'finished' });
     }
   };
 
@@ -450,14 +462,24 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     }
   }, [sharedMode, consoleState, outputChunks, consoleMessage, exitCode, remaining, publishSharedRun]);
 
+  const sharedRunId = shared.run?.id;
   useEffect(() => {
-    if (sharedMode !== 'batch' || !batchPhase) return;
-    const batch: SharedConsoleSnapshot['batch'] = {
-      output: (programOutput ?? output).slice(-64_000), input: runInputData.slice(0, 16_000), status,
-      mismatch: outputMismatch ? { actual: outputMismatch.actual.slice(-32_000), expected: outputMismatch.expected.slice(-32_000) } : null,
+    if (sharedMode !== 'batch' || !batchRun || sharedRunId !== batchRun.id) return;
+    const snapshot: SharedConsoleSnapshot = {
+      state: batchRun.phase, chunks: [], message: '', exitCode: null, deadline: 0,
     };
-    publishSharedRun({ state: batchPhase, chunks: [], message: '', exitCode: null, deadline: 0, batch });
-  }, [sharedMode, batchPhase, output, programOutput, runInputData, status, outputMismatch, publishSharedRun]);
+    if (batchRun.phase === 'finished') {
+      const sharedSqlResults = !outputMismatch && !sharedSqlLimitExceeded && sqlResults.length ? sqlResults : undefined;
+      snapshot.batch = {
+        output: sharedSqlLimitExceeded ? SHARED_SQL_TOO_LARGE
+          : sharedSqlResults ? output.slice(-1_000) : (programOutput ?? output).slice(-64_000),
+        input: runInputData.slice(0, 16_000), status,
+        mismatch: outputMismatch ? { actual: outputMismatch.actual.slice(-32_000), expected: outputMismatch.expected.slice(-32_000) } : null,
+        sqlResults: sharedSqlResults,
+      };
+    }
+    publishSharedRun(snapshot);
+  }, [sharedMode, sharedRunId, batchRun, output, programOutput, runInputData, status, outputMismatch, sqlResults, sharedSqlLimitExceeded, publishSharedRun]);
 
   const selectRunMode = (mode: RunMode) => {
     setSelectedRunMode(mode);
@@ -1280,15 +1302,16 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
                 }),
               } : undefined}
             /> : <OutputSection
-              output={sharedBatchRun ? sharedBatchRun.snapshot.batch?.output ?? "" : output}
-              mismatch={sharedBatchRun ? sharedBatchRun.snapshot.batch?.mismatch : outputMismatch}
+              output={useSharedBatchOutput ? observedBatch?.output ?? sharedBatchRun?.snapshot.message ?? ""
+                : sharedSqlLimitExceeded ? SHARED_SQL_TOO_LARGE : output}
+              mismatch={useSharedBatchOutput ? observedBatch?.mismatch : outputMismatch}
               running={(isRunning || Boolean(sharedBatchRun && shared.isRunning)) && activeTab === "output"}
-              inputData={sharedBatchRun ? sharedBatchRun.snapshot.batch?.input ?? "" : task?.input_file ? "" : runInputData}
+              inputData={useSharedBatchOutput ? observedBatch?.input ?? "" : task?.input_file ? "" : runInputData}
               inputFile={task?.input_file}
-              programOutput={sharedBatchObserver ? undefined : programOutput}
-              images={sharedBatchObserver ? undefined : outputImages}
-              sqlResults={sharedBatchObserver ? undefined : sqlResults}
-              status={sharedBatchRun?.snapshot.batch?.status ?? status}
+              programOutput={useSharedBatchOutput || sharedSqlLimitExceeded ? undefined : programOutput}
+              images={useSharedBatchOutput ? undefined : outputImages}
+              sqlResults={useSharedBatchOutput ? observedBatch?.sqlResults : sharedSqlLimitExceeded ? undefined : sqlResults}
+              status={useSharedBatchOutput ? observedBatch?.status ?? (sharedBatchRun?.snapshot.state === 'error' ? 'error' : 'idle') : status}
               activeTab={activeTab}
               language={language}
               htmlPreview={htmlPreviewContent}

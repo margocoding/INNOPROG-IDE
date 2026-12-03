@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { EventEmitter } from "events";
+import { TextEncoder } from "node:util";
 import { api } from "../../../../services/api";
+import type { SqlResult } from "../../../../types/task";
 import { postToParent } from "../../../../utils/parentMessaging";
 import IDE from "./IDE";
 
@@ -8,6 +11,8 @@ const mockOnSendCheck = jest.fn();
 const mockSendChangeLanguage = jest.fn();
 const mockSendEditMember = jest.fn();
 const mockPostToParent = postToParent as jest.Mock;
+const mockEmptySqlResults: SqlResult[] = [];
+let mockSqlResults = mockEmptySqlResults;
 
 jest.mock("@heroui/react", () => ({
   useDisclosure: () => ({
@@ -20,6 +25,7 @@ jest.mock("@heroui/react", () => ({
 jest.mock("../../../../hooks/useCodeExecution", () => ({
   useCodeExecution: () => ({
     isRunning: false,
+    sqlResults: mockSqlResults,
     handleRunCode: mockHandleRunCode,
     onSendCheck: mockOnSendCheck,
     setCurrentCode: jest.fn(),
@@ -72,22 +78,32 @@ jest.mock("../OutputSection/OutputSection", () => ({
     desktopSinglePane,
     desktopStackedPane,
     activeTab,
+    output,
+    sqlResults,
+    status,
   }: any) => (
     <div
       data-testid="output"
       data-desktop-single-pane={String(Boolean(desktopSinglePane))}
       data-desktop-stacked-pane={String(Boolean(desktopStackedPane))}
       data-active-tab={activeTab}
+      data-status={status}
     >
       {htmlPreview}
+      {output}
+      {sqlResults?.map((result: SqlResult, index: number) => {
+        const { default: SqlResultTable } = jest.requireActual("../OutputSection/SqlResultTable");
+        return <SqlResultTable key={index} result={result} number={index + 1} />;
+      })}
     </div>
   ),
 }));
 jest.mock("../SubmitModal/SubmitModal", () => ({
 	__esModule: true,
-	default: ({ showNextAction, onNext }: any) => (
+	default: ({ showNextAction, onNext, onApply, isOpen }: any) => (
 		<div data-testid="submit-modal">
 			{showNextAction ? <button onClick={onNext}>modal-next</button> : null}
+			{isOpen ? <button onClick={onApply}>batch-run</button> : null}
 		</div>
 	),
 }));
@@ -179,8 +195,13 @@ const socketData = (overrides: Record<string, unknown> = {}) => ({
 }) as any;
 
 describe("IDE", () => {
+  beforeAll(() => {
+    Object.defineProperty(global, "TextEncoder", { value: TextEncoder, configurable: true });
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSqlResults = mockEmptySqlResults;
     localStorage.clear();
     sessionStorage.clear();
     Object.defineProperty(window, "self", {
@@ -188,6 +209,106 @@ describe("IDE", () => {
       value: window,
     });
     window.history.replaceState({}, "", "/?telegramId=123");
+  });
+
+  const roomEvent = (value: unknown) => ({ roomId: "room-sql", revision: 0, value });
+  const sqlRun = (id: string, state: string, batch?: object) => ({
+    id, mode: "batch", snapshot: { state, chunks: [], message: "", exitCode: null, deadline: 0, batch },
+    draftVersion: 0, eof: false, cursors: [],
+  });
+  const sqlBatch = { input: "", output: "", status: "idle", mismatch: null };
+  const sqlTables = [
+    { columns: ["id", "name"], rows: [["42", null]], numeric_columns: [[0]] },
+    { columns: ["empty"], rows: [] },
+  ];
+
+  function sqlRoomSocket(run: ReturnType<typeof sqlRun> | null, form?: object) {
+    const events = new EventEmitter();
+    const updates = jest.fn();
+    let runs = 0;
+    const socket = {
+      connected: true,
+      on: events.on.bind(events),
+      off: events.off.bind(events),
+      emit(_event: string, payload: any, reply?: (error: null, result: unknown) => void) {
+        if (payload.action === "read") reply?.(null, { ok: true, enabled: true, run, batchForm: form });
+        if (payload.action === "intro") reply?.(null, { ok: true, seen: true });
+        if (payload.action === "start") {
+          const id = `sql-run-${++runs}`;
+          events.emit("room-console:state", roomEvent(sqlRun(id, "connecting")));
+          reply?.(null, { ok: true, id });
+        }
+        if (payload.action === "update") {
+          updates(payload.id, payload.snapshot);
+          const { state, batch } = payload.snapshot;
+          events.emit("room-console:state", roomEvent(sqlRun(payload.id, state, batch)));
+        }
+      },
+      timeout() { return this; },
+    };
+    return { events, updates, webSocketData: socketData({ socket }) };
+  }
+
+  it("renders the shared tables on join and replaces them on the next run or SQL error", () => {
+    window.history.replaceState({}, "", "/?roomId=room-sql&lang=sql");
+    mockSqlResults = [{ columns: ["private_id"], rows: [["90210"]] }];
+    const { events, webSocketData } = sqlRoomSocket(sqlRun("previous", "finished", {
+      ...sqlBatch, sqlResults: sqlTables,
+    }));
+    render(<IDE telegramId="123" webSocketData={webSocketData} />);
+    expect(screen.getByTestId("output")).toHaveAttribute("data-active-tab", "output");
+    expect(screen.getByRole("table", { name: "Результат запроса 1" })).toHaveTextContent("42NULL");
+    expect(screen.getByRole("table", { name: "Результат запроса 2" })).toHaveTextContent("empty");
+    expect(screen.getByText("Нет строк")).toBeInTheDocument();
+    act(() => { events.emit("room-console:state", roomEvent(sqlRun("next", "connecting"))); });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("90210")).toBeNull();
+    act(() => {
+      events.emit("room-console:state", roomEvent(sqlRun("next", "finished", {
+        ...sqlBatch, output: "Ошибка SQL", status: "error",
+      })));
+    });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByTestId("output")).toHaveAttribute("data-status", "error");
+    expect(screen.getByText("Ошибка SQL")).toBeInTheDocument();
+  });
+
+  it.each([
+    { name: "SQL tables", results: sqlTables, expected: { sqlResults: sqlTables } },
+    {
+      name: "a notice for oversized SQL tables",
+      results: [{ columns: ["large"], rows: [["я".repeat(270_000)]] }],
+      expected: { output: expect.stringContaining("превышает лимит"), sqlResults: undefined },
+    },
+  ])("publishes $name only for the finished run that produced them", async ({ results, expected }) => {
+    window.history.replaceState({}, "", "/?roomId=room-sql&lang=sql");
+    const { events, updates, webSocketData } = sqlRoomSocket(null, {
+      open: true, inputEnabled: true, outputEnabled: false, draft: Uint8Array.of(0, 0), cursors: [],
+    });
+    let finish!: () => void;
+    mockHandleRunCode.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+    mockSqlResults = [{ columns: ["stale"], rows: [["stale"]] }];
+    const { rerender } = render(<IDE telegramId="123" webSocketData={webSocketData} />);
+    fireEvent.click(screen.getByText("batch-run"));
+    await waitFor(() => expect(updates).toHaveBeenLastCalledWith("sql-run-1", expect.objectContaining({ state: "running" })));
+    expect(updates.mock.calls.every(([, snapshot]) => !snapshot.batch)).toBe(true);
+    expect(screen.queryByRole("table")).toBeNull();
+
+    await act(async () => {
+      mockSqlResults = results;
+      finish();
+      rerender(<IDE telegramId="123" webSocketData={webSocketData} />);
+    });
+    expect(updates).toHaveBeenLastCalledWith("sql-run-1", expect.objectContaining({
+      state: "finished", batch: expect.objectContaining(expected),
+    }));
+    if (expected.output) {
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByTestId("output")).toHaveTextContent("превышает лимит");
+    }
+    act(() => { events.emit("room-console:state", roomEvent(sqlRun("another-user", "connecting"))); });
+    expect(updates.mock.calls.every(([id]) => id === "sql-run-1")).toBe(true);
+    mockHandleRunCode.mockReset();
   });
 
   it("accepts viewport mode only from the trusted parent for the current task", async () => {

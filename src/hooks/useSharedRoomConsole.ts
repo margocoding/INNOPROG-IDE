@@ -3,8 +3,11 @@ import { toast } from 'react-toastify';
 import type { Socket } from 'socket.io-client';
 import * as Y from 'yjs';
 import type { ConsoleOutputChunk, ConsoleState } from './useConsoleExecution';
+import type { SqlResult } from '../types/task';
 
 const GUEST_INTRO_KEY = 'innoprog-ide-shared-console-intro';
+export const MAX_SHARED_SQL_BYTES = 512 * 1024;
+export const SHARED_SQL_TOO_LARGE = 'Результат SQL превышает лимит общего запуска. Сократите выборку и запустите её ещё раз.';
 
 export type RunMode = 'batch' | 'console';
 export type ConsoleControl = 'input' | 'eof' | 'interrupt' | 'stop' | 'clear';
@@ -19,6 +22,7 @@ export type SharedConsoleSnapshot = {
     input: string;
     status: 'idle' | 'success' | 'error';
     mismatch: { actual: string; expected: string } | null;
+    sqlResults?: SqlResult[];
   };
 };
 type SharedRun = {
@@ -279,6 +283,7 @@ export function useSharedRoomConsole(
     });
     const clearRun = () => {
       loseOwnership();
+      setStartedRunId(undefined);
       setCurrentRun(null);
       applyBatchForm(null, true);
     };
@@ -338,16 +343,16 @@ export function useSharedRoomConsole(
     });
   };
 
-  const start = useCallback((mode: RunMode) => new Promise<boolean>(resolve => {
+  const start = useCallback((mode: RunMode) => new Promise<string | undefined>(resolve => {
     request<{ ok: boolean; id: string }>('start', { mode }, result => {
       if (result?.ok && currentRun.current?.id === result.id) {
         owner.current = result.id;
         setStartedRunId(result.id);
         lastPublishedState.current = undefined;
-        resolve(true);
+        resolve(result.id);
       } else {
         toast.error('Не удалось начать общий запуск');
-        resolve(false);
+        resolve(undefined);
       }
     });
   }), [request]);
