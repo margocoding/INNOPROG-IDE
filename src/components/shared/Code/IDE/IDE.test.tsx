@@ -249,6 +249,32 @@ describe("IDE", () => {
     return { events, updates, webSocketData: socketData({ socket }) };
   }
 
+  it("shows console connection progress before the room acknowledges the start", async () => {
+    window.history.replaceState({}, "", "/?roomId=room-console&lang=py");
+    const events = new EventEmitter();
+    let acknowledge: (() => void) | undefined;
+    const socket = {
+      connected: true,
+      on: events.on.bind(events),
+      off: events.off.bind(events),
+      emit(_event: string, payload: {action: string}, reply?: (error: null, result: unknown) => void) {
+        if (payload.action === "read") reply?.(null, { ok: true, enabled: true, run: null });
+        if (payload.action === "intro") reply?.(null, { ok: true, seen: true });
+        if (payload.action === "start") acknowledge = () => reply?.(null, { ok: false });
+      },
+      timeout() { return this; },
+    };
+    render(<IDE telegramId="123" webSocketData={socketData({ socket })} />);
+    fireEvent.click(screen.getByText("primary"));
+    expect(acknowledge).toBeDefined();
+    expect(screen.getByText("Подключение…")).toBeVisible();
+    expect(screen.getByRole("contentinfo")).toHaveAttribute("data-action-disabled", "true");
+    expect(screen.getByRole("button", { name: /Остановить/ })).toBeDisabled();
+    await act(async () => acknowledge?.());
+    expect(screen.queryByText("Подключение…")).not.toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toHaveAttribute("data-action-disabled", "false");
+  });
+
   it("renders the shared tables on join and replaces them on the next run or SQL error", () => {
     window.history.replaceState({}, "", "/?roomId=room-sql&lang=sql");
     mockSqlResults = [{ columns: ["private_id"], rows: [["90210"]] }];

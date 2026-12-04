@@ -295,11 +295,8 @@ export const useWebSocket = ({
     const syncSuccessTimeoutRef = useRef<number | null>(null);
     const connectionFailureTimeoutRef = useRef<number | null>(null);
     const keepRoomConnectedRef = useRef(false);
-    const keepRoomConnected = useCallback((keep: boolean) => {
-        keepRoomConnectedRef.current = keep;
-    }, []);
     const roomTabHidden = useCallback(() => !localRoomPreview && !keepRoomConnectedRef.current && document.hidden, []);
-    const hiddenSuspendTimeoutRef = useRef<number | null>(null);
+    const cancelHiddenSuspendRef = useRef<(() => void) | null>(null);
     const canUploadCodeRef = useRef(false);
     const isTeacherRef = useRef(false);
     const completedRef = useRef(false);
@@ -1103,6 +1100,7 @@ export const useWebSocket = ({
     }, [codeSyncState]);
 
     const suspendHiddenSocket = useCallback((socket: Socket) => {
+        cancelHiddenSuspendRef.current?.();
         isHiddenPausedRef.current = true;
         if (connectionFailureTimeoutRef.current !== null) {
             window.clearTimeout(connectionFailureTimeoutRef.current);
@@ -1110,6 +1108,17 @@ export const useWebSocket = ({
         }
         setConnectionError(null);
         clearFastCodeEdit();
+
+        let cancelled = false;
+        let lifecycleTimeout: number | undefined;
+        const cancel = () => {
+            cancelled = true;
+            window.clearTimeout(lifecycleTimeout);
+            if (cancelHiddenSuspendRef.current === cancel) {
+                cancelHiddenSuspendRef.current = null;
+            }
+        };
+        cancelHiddenSuspendRef.current = cancel;
 
         const persistThenSuspend = async () => {
             let persisted = false;
@@ -1120,22 +1129,15 @@ export const useWebSocket = ({
             }
             // Losing the last local edit is worse than keeping a hidden socket
             // alive. A later visibility change or unmount will retry storage.
-            if (!persisted || !roomTabHidden() || socketRef.current !== socket) {
+            if (cancelled || !persisted || !roomTabHidden() || socketRef.current !== socket) {
+                cancel();
                 return;
             }
 
-            let finished = false;
             let lifecycleAttempt = 0;
-            const clearLifecycleTimeout = () => {
-                if (hiddenSuspendTimeoutRef.current !== null) {
-                    window.clearTimeout(hiddenSuspendTimeoutRef.current);
-                    hiddenSuspendTimeoutRef.current = null;
-                }
-            };
             const disconnect = () => {
-                if (finished) return;
-                finished = true;
-                clearLifecycleTimeout();
+                if (cancelled) return;
+                cancel();
                 if (roomTabHidden() && socketRef.current === socket) {
                     socket.disconnect();
                 }
@@ -1147,11 +1149,11 @@ export const useWebSocket = ({
             }
 
             const persistServerSnapshot = () => {
-                if (finished || !roomTabHidden() || socketRef.current !== socket) return;
+                if (cancelled || !roomTabHidden() || socketRef.current !== socket) return;
                 const attempt = ++lifecycleAttempt;
-                clearLifecycleTimeout();
-                hiddenSuspendTimeoutRef.current = window.setTimeout(() => {
-                    if (attempt !== lifecycleAttempt || finished) return;
+                window.clearTimeout(lifecycleTimeout);
+                lifecycleTimeout = window.setTimeout(() => {
+                    if (attempt !== lifecycleAttempt || cancelled) return;
                     if (lifecycleAttempt < 2) persistServerSnapshot();
                     else disconnect();
                 }, HIDDEN_TAB_SNAPSHOT_TIMEOUT_MS);
@@ -1165,8 +1167,8 @@ export const useWebSocket = ({
                         clientInstanceId: syncSessionIdRef.current,
                     },
                     (error?: unknown, response?: { ok?: boolean; persisted?: boolean }) => {
-                        if (attempt !== lifecycleAttempt || finished) return;
-                        clearLifecycleTimeout();
+                        if (attempt !== lifecycleAttempt || cancelled) return;
+                        window.clearTimeout(lifecycleTimeout);
                         if (!error && response?.ok === true && response.persisted === true) {
                             disconnect();
                         } else if (lifecycleAttempt < 2) {
@@ -1184,6 +1186,29 @@ export const useWebSocket = ({
         };
         void persistThenSuspend();
     }, [clearFastCodeEdit, persistReliableQueue]);
+
+    const resumeHiddenSocket = useCallback(() => {
+        cancelHiddenSuspendRef.current?.();
+        isHiddenPausedRef.current = false;
+    }, []);
+
+    const keepRoomConnected = useCallback((keep: boolean) => {
+        if (keepRoomConnectedRef.current === keep) return;
+        keepRoomConnectedRef.current = keep;
+        if (keep) {
+            resumeHiddenSocket();
+            return;
+        }
+        const socket = socketRef.current;
+        if (socket && roomTabHidden()) {
+            queueMicrotask(() => {
+                if (shouldReconnectRef.current && socketRef.current === socket &&
+                    !isHiddenPausedRef.current && roomTabHidden()) {
+                    suspendHiddenSocket(socket);
+                }
+            });
+        }
+    }, [resumeHiddenSocket, roomTabHidden, suspendHiddenSocket]);
 
     const connectWebSocket = useCallback(() => {
         const currentRoomId = roomIdRef.current;
@@ -1897,11 +1922,7 @@ export const useWebSocket = ({
                 return;
             }
 
-            if (hiddenSuspendTimeoutRef.current !== null) {
-                window.clearTimeout(hiddenSuspendTimeoutRef.current);
-                hiddenSuspendTimeoutRef.current = null;
-            }
-            isHiddenPausedRef.current = false;
+            resumeHiddenSocket();
             syncOnActiveTab();
         };
 
@@ -1942,10 +1963,7 @@ export const useWebSocket = ({
                 window.clearTimeout(connectionFailureTimeoutRef.current);
                 connectionFailureTimeoutRef.current = null;
             }
-            if (hiddenSuspendTimeoutRef.current !== null) {
-                window.clearTimeout(hiddenSuspendTimeoutRef.current);
-                hiddenSuspendTimeoutRef.current = null;
-            }
+            cancelHiddenSuspendRef.current?.();
             clearFastCodeEdit();
             window.removeEventListener("beforeunload", handleBeforeUnload);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -1958,6 +1976,7 @@ export const useWebSocket = ({
         clearFastCodeEdit,
         ensureRoomToken,
         joinRoom,
+        resumeHiddenSocket,
         suspendHiddenSocket,
     ]);
 

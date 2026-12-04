@@ -174,6 +174,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const wasBashModeRef = useRef(false);
   const announcedReadyKeyRef = useRef("");
   const primaryActionPendingRef = useRef(false);
+  const [requestingSharedConsole, setRequestingSharedConsole] = useState(false);
   const [editorWidth, setEditorWidth] = useState<number>(() => {
     const saved = localStorage.getItem("innoprog-editor-width");
     return saved ? parseFloat(saved) : 50;
@@ -400,7 +401,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   [ownsSharedBatch, sqlResults, outputMismatch]);
   const runMode = sharedRun?.mode ?? selectedRunMode ?? (shared.enabled ? 'console' : 'batch');
   const consoleMode = Boolean(sharedConsoleRun) || (consoleAvailable && runMode === 'console');
-  const displayConsole = sharedConsoleRun ? {
+  const activeConsole = sharedConsoleRun ? {
     ...consoleExecution,
     state: sharedConsoleRun.snapshot.state,
     outputChunks: sharedConsoleRun.snapshot.chunks,
@@ -413,6 +414,10 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     stop: () => shared.send('stop'),
     clear: () => shared.clearOutput(),
   } : consoleExecution;
+  const displayConsole = requestingSharedConsole && !shared.isRunning
+    ? { ...activeConsole, state: 'connecting' as const }
+    : activeConsole;
+  const consoleBusy = requestingSharedConsole || consoleExecution.isRunning || shared.isRunning;
   const desktopOutputLayout = desktopTaskMode && activeTab === "output" && !consoleMode && !isHtmlMode;
   const desktopOutputCollapsed = desktopOutputLayout && outputCollapsed;
   const consoleContext = `${roomId || ''}:${taskId || ''}`;
@@ -433,7 +438,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     }
   }, [shared.run, shared.isRunning]);
 
-  const { start: startSharedRun, publish: publishSharedRun } = shared;
+  const { start: startSharedRun, ownsRun: ownsSharedRun, publish: publishSharedRun } = shared;
   const handleRunCode = async () => {
     if (!shared.enabled || (status === 'success' && taskId)) {
       setSelectedRunMode('batch');
@@ -507,7 +512,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const runPrimaryAction = useCallback(async () => {
     if (
       isRoomLoading || primaryActionPendingRef.current ||
-      isRunning || consoleExecution.isRunning || shared.isRunning ||
+      isRunning || consoleBusy ||
       (isOpen && !showEmbeddedRejection) || batchForm || shared.showIntro ||
       (lesson?.revision && webSocketData?.codeSyncState !== "synchronized") ||
       (taskId &&
@@ -520,15 +525,17 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     if (showEmbeddedRejection) onClose();
     try {
       if (consoleMode) {
+        setActiveTab("output");
         if (shared.enabled) {
-          if (!await startSharedRun('console')) return;
+          setRequestingSharedConsole(true);
+          const id = await startSharedRun('console').finally(() => setRequestingSharedConsole(false));
+          if (!id || !ownsSharedRun(id)) return;
         } else {
           setSelectedRunMode('console');
           setDismissedRun(shared.run?.id);
         }
-        setActiveTab("output");
         setDetachedDraft(undefined);
-        await consoleExecution.start(code, language);
+        await consoleExecution.start(code, language, shared.enabled ? 'shared' : 'local');
         return;
       }
       if (isHtmlMode || isConfigurationMode) {
@@ -547,8 +554,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       primaryActionPendingRef.current = false;
     }
   }, [
-    consoleMode, consoleExecution.start, consoleExecution.isRunning, code, language,
-    shared.enabled, shared.isRunning, shared.run?.id, startSharedRun,
+    consoleMode, consoleExecution.start, consoleBusy, code, language,
+    shared.enabled, shared.run?.id, startSharedRun, ownsSharedRun,
     lesson?.revision, webSocketData?.codeSyncState,
     initialCodeReady,
     initialCodeLoadFailed,
@@ -1248,7 +1255,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               activeTab={activeTab}
               webSocketData={memoizedWebSocketData}
               handleLanguageChange={handleLanguageChange}
-              languageLocked={Boolean(configurationLanguage) || consoleExecution.isRunning || shared.isRunning}
+              languageLocked={Boolean(configurationLanguage) || consoleBusy}
               fileName={configurationFileName}
               width={editorWidth}
               desktopStackedPane={desktopTaskMode}
@@ -1289,7 +1296,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               desktopStackedPane={desktopTaskMode}
               detachedDraft={detachedDraft}
               frozenLine={sharedConsoleRun?.frozenLine}
-              sharedTitle={Boolean(sharedConsoleRun || (consoleState === 'idle' && shared.enabled))}
+              sharedTitle={Boolean(requestingSharedConsole || sharedConsoleRun || (consoleState === 'idle' && shared.enabled))}
               sharedInput={sharedConsoleRun ? {
                 line: shared.line, eof: sharedConsoleRun.eof, edit: shared.edit, moveCursor: shared.moveCursor,
                 showMarkers: shareSelections,
@@ -1338,11 +1345,11 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         <Footer
           hideRetry={consoleMode}
           runModeSelector={consoleAvailable || (standaloneEditor && !isHtmlMode && !isConfigurationMode) ? <div className="console-run-mode" role="group" aria-label="Режим запуска">
-            <button type="button" aria-pressed={consoleAvailable ? !consoleMode : undefined} aria-haspopup={standaloneEditor ? "dialog" : undefined} disabled={isRunning || consoleExecution.isRunning || shared.isRunning} onClick={() => {
+            <button type="button" aria-pressed={consoleAvailable ? !consoleMode : undefined} aria-haspopup={standaloneEditor ? "dialog" : undefined} disabled={isRunning || consoleBusy} onClick={() => {
               selectRunMode('batch');
               if (standaloneEditor) void onModalRunCode();
             }}><InputIcon/><span>{standaloneEditor ? "Параметры" : "С входными данными"}</span></button>
-            {consoleAvailable && <button type="button" aria-pressed={consoleMode} disabled={isRunning || consoleExecution.isRunning || shared.isRunning} onClick={() => {
+            {consoleAvailable && <button type="button" aria-pressed={consoleMode} disabled={isRunning || consoleBusy} onClick={() => {
               selectRunMode('console');
             }}><TerminalIcon/><span>Консоль</span></button>}
           </div> : undefined}
@@ -1350,7 +1357,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           checkProgress={checkProgress}
           status={status}
           taskId={taskId}
-          isRunning={isRunning || consoleExecution.isRunning || shared.isRunning}
+          isRunning={isRunning || consoleBusy}
           hideBusyIndicator={isOpen && submitResult === "no_data"}
           blockedReason={lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
             ? "Синхронизируем редактор"

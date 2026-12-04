@@ -6,6 +6,25 @@ export const CONSOLE_LANGUAGES = new Set(['py', 'cpp', 'java', 'js', 'bash', 'da
 
 export type ConsoleOutputChunk = { text: string; stream: 'stdout' | 'stderr' };
 
+const CONNECTION_TIMEOUT_MS = 15_000;
+const MIN_READY_WINDOW_MS = 3_000;
+// Browsers can queue a second upgrade to the same endpoint behind the first.
+const SHARED_FIRST_HANDSHAKE_TIMEOUT_MS = 2_500;
+// The gateway issues a 30s ticket. Budget reuse from the request and leave
+// time for the start frame to reach the gateway.
+const TICKET_SEND_WINDOW_MS = 28_000;
+// The room allows 30s for startup, including up to 2.5s for its start acknowledgement.
+const SHARED_STARTUP_TIMEOUT_MS = 27_000;
+// Local ticket acquisition may refresh credentials before making the request.
+const LOCAL_TICKET_TIMEOUT_MS = 60_000;
+const LOCAL_CONNECTION_STARTUP_TIMEOUT_MS = 30_000;
+
+type ConsoleConnection = {
+  socket: WebSocket;
+  startSent: boolean;
+  timeout?: number;
+};
+
 export function appendConsoleOutput(previous: ConsoleOutputChunk[], text: string, stream: 'stdout' | 'stderr'): ConsoleOutputChunk[] {
   if (!text) return previous;
   const chunks = previous.slice();
@@ -29,7 +48,8 @@ export function useConsoleExecution() {
   const [message, setMessage] = useState('');
   const [exitCode, setExitCode] = useState<number | null>(null);
   const [remaining, setRemaining] = useState(0);
-  const socket = useRef<WebSocket | null>(null);
+  const connection = useRef<ConsoleConnection | null>(null);
+  const pendingTicket = useRef<{ timeout: number; cancel: () => void }>();
   const active = useRef(false);
   const generation = useRef(0);
   const deadline = useRef(0);
@@ -42,9 +62,21 @@ export function useConsoleExecution() {
   }, [isRunning]);
 
   const send = useCallback((type: 'input' | 'eof' | 'interrupt' | 'stop', data?: string) => {
-    if (socket.current?.readyState !== WebSocket.OPEN) return false;
-    socket.current.send(JSON.stringify(data === undefined ? { type } : { type, data }));
+    const current = connection.current;
+    if (!current?.startSent || current.socket.readyState !== WebSocket.OPEN) return false;
+    current.socket.send(JSON.stringify(data === undefined ? { type } : { type, data }));
     return true;
+  }, []);
+
+  const resetTransport = useCallback(() => {
+    const ticketRequest = pendingTicket.current;
+    pendingTicket.current = undefined;
+    window.clearTimeout(ticketRequest?.timeout);
+    ticketRequest?.cancel();
+    const current = connection.current;
+    connection.current = null;
+    window.clearTimeout(current?.timeout);
+    current?.socket.close();
   }, []);
 
   const stop = useCallback(() => {
@@ -52,74 +84,141 @@ export function useConsoleExecution() {
     setState('stopping');
     if (!send('stop')) {
       generation.current++;
-      socket.current?.close();
+      resetTransport();
       active.current = false;
       setState('finished');
       setMessage('Остановлено');
     }
-  }, [send]);
+  }, [resetTransport, send]);
 
-  const start = useCallback(async (program: string, lang: string) => {
+  const start = useCallback(async (program: string, lang: string, mode: 'local' | 'shared' = 'local') => {
     if (active.current || !CONSOLE_LANGUAGES.has(lang)) return;
     active.current = true;
     const run = ++generation.current;
+    const ticketTimeout = mode === 'shared' ? SHARED_STARTUP_TIMEOUT_MS : LOCAL_TICKET_TIMEOUT_MS;
+    const startedAt = Date.now();
+    const reuseDeadline = startedAt + TICKET_SEND_WINDOW_MS;
     setOutputChunks([]); setMessage(''); setExitCode(null); setRemaining(0);
     setState('connecting');
     deadline.current = 0;
+    const reportConnectionFailure = (startSent = false) => {
+      active.current = false;
+      setState('error');
+      setMessage(startSent
+        ? 'Соединение прервано. Запуск остановлен; повторите его вручную.'
+        : 'Не удалось подключиться к консоли. Повторите запуск.');
+    };
+    const cancelled = new Promise<undefined>(resolve => {
+      const timeout = window.setTimeout(() => {
+        if (run !== generation.current) return;
+        generation.current++;
+        resetTransport();
+        reportConnectionFailure();
+      }, ticketTimeout);
+      pendingTicket.current = { timeout, cancel: () => resolve(undefined) };
+    });
     try {
-      const ticket = await api.consoleTicket();
-      if (run !== generation.current) return;
-      const ws = new WebSocket(api.consoleSocketUrl());
-      socket.current = ws;
-      let terminal = false;
-      const connectionTimer = window.setTimeout(() => {
-        if (run === generation.current && !deadline.current) ws.close();
-      }, 15000);
-      ws.onopen = () => ws.send(JSON.stringify({ type: 'start', ticket: ticket.ticket, program, lang }));
-      ws.onmessage = ({ data }) => {
-        if (run !== generation.current) return;
-        try {
-          const event = JSON.parse(data);
-          if (event.type === 'ready') {
-            deadline.current = Date.now() + event.seconds * 1000;
-            setRemaining(event.seconds); setState('starting');
-            window.clearTimeout(connectionTimer);
-          } else if (event.type === 'state' && ['starting','compiling','running'].includes(event.state)) {
-            setState(current => current === 'stopping' ? current : event.state);
-          } else if (event.type === 'output' && typeof event.data === 'string') {
-            // Render only text. Never interpret terminal output as HTML/links.
-            setOutputChunks(previous => appendConsoleOutput(previous, event.data, event.stream === 'stderr' ? 'stderr' : 'stdout'));
-          } else if (event.type === 'finished' || event.type === 'error') {
-            terminal = true; active.current = false;
-            setState(event.type === 'error' ? (event.code === 'execution_busy' ? 'busy' : 'error') : event.result === false && event.code !== 'stopped' ? 'failed' : 'finished');
-            setExitCode(typeof event.exit_code === 'number' ? event.exit_code : null);
-            setMessage(event.message || event.comment || 'Программа завершена');
-            ws.close();
-          }
-        } catch { ws.close(); }
-      };
-      ws.onclose = () => {
-        window.clearTimeout(connectionTimer);
-        if (run !== generation.current) return;
-        active.current = false;
-        if (!terminal) {
-          setState('error');
-          setMessage('Соединение прервано. Запуск остановлен; повторите его вручную.');
+      const ticket = await Promise.race([api.consoleTicket(), cancelled]);
+      if (!ticket || run !== generation.current) return;
+      resetTransport();
+      const startupDeadline = mode === 'shared'
+        ? startedAt + SHARED_STARTUP_TIMEOUT_MS
+        : Date.now() + LOCAL_CONNECTION_STARTUP_TIMEOUT_MS;
+      const url = api.consoleSocketUrl();
+      const connect = (isBackup: boolean) => {
+        const now = Date.now();
+        const connectionBudget = Math.min(CONNECTION_TIMEOUT_MS, startupDeadline - now);
+        const handshakeLimit = isBackup
+          ? reuseDeadline - now
+          : mode === 'shared' ? SHARED_FIRST_HANDSHAKE_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
+        const handshakeBudget = Math.min(connectionBudget, handshakeLimit);
+        if (connectionBudget < MIN_READY_WINDOW_MS || handshakeBudget <= 0) {
+          reportConnectionFailure();
+          return;
         }
+        let ws: WebSocket;
+        try {
+          ws = new WebSocket(url);
+        } catch {
+          reportConnectionFailure();
+          return;
+        }
+        const current: ConsoleConnection = { socket: ws, startSent: false };
+        connection.current = current;
+        const isCurrent = () => generation.current === run && connection.current === current;
+        const fail = () => {
+          if (!isCurrent()) return;
+          resetTransport();
+          // The ticket is consumed only by start. Once sent, the server may
+          // already have received the program even if no reply arrives.
+          if (!current.startSent && !isBackup) {
+            connect(true);
+          } else {
+            reportConnectionFailure(current.startSent);
+          }
+        };
+        current.timeout = window.setTimeout(fail, handshakeBudget);
+        ws.onopen = () => {
+          if (!isCurrent() || current.startSent) return;
+          const openedAt = Date.now();
+          const earliestReadyDeadline = openedAt + MIN_READY_WINDOW_MS;
+          if ((isBackup && openedAt >= reuseDeadline) || earliestReadyDeadline > startupDeadline) {
+            fail();
+            return;
+          }
+          window.clearTimeout(current.timeout);
+          const timeToReady = Math.max(now + connectionBudget, earliestReadyDeadline) - openedAt;
+          current.timeout = window.setTimeout(fail, timeToReady);
+          current.startSent = true;
+          try {
+            ws.send(JSON.stringify({ type: 'start', ticket: ticket.ticket, program, lang }));
+          } catch {
+            fail();
+          }
+        };
+        ws.onmessage = ({ data }) => {
+          if (!isCurrent() || !current.startSent) return;
+          try {
+            const event = JSON.parse(data);
+            if (event.type === 'ready') {
+              deadline.current = Date.now() + event.seconds * 1000;
+              setRemaining(event.seconds);
+              setState(previous => previous === 'stopping' ? previous : 'starting');
+              window.clearTimeout(current.timeout);
+            } else if (event.type === 'state' && ['starting','compiling','running'].includes(event.state)) {
+              setState(previous => previous === 'stopping' ? previous : event.state);
+            } else if (event.type === 'output' && typeof event.data === 'string') {
+              // Render only text. Never interpret terminal output as HTML/links.
+              setOutputChunks(previous => appendConsoleOutput(previous, event.data, event.stream === 'stderr' ? 'stderr' : 'stdout'));
+            } else if (event.type === 'finished' || event.type === 'error') {
+              resetTransport();
+              active.current = false;
+              setState(event.type === 'error' ? (event.code === 'execution_busy' ? 'busy' : 'error') : event.result === false && event.code !== 'stopped' ? 'failed' : 'finished');
+              setExitCode(typeof event.exit_code === 'number' ? event.exit_code : null);
+              setMessage(event.message || event.comment || 'Программа завершена');
+            }
+          } catch {
+            fail();
+          }
+        };
+        ws.onclose = fail;
+        ws.onerror = fail;
       };
-      ws.onerror = () => ws.close();
+      connect(false);
     } catch (error) {
       if (run !== generation.current) return;
+      resetTransport();
       active.current = false; setState('error');
       setMessage(error instanceof Error ? error.message : 'Не удалось подключиться к консоли');
     }
-  }, []);
+  }, [resetTransport]);
 
   useEffect(() => () => {
     generation.current++;
-    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({type:'stop'}));
-    socket.current?.close();
-  }, []);
+    active.current = false;
+    send('stop');
+    resetTransport();
+  }, [resetTransport, send]);
 
   return { state, transcript, outputChunks, message, exitCode, remaining, isRunning, start, stop, send, clear: () => setOutputChunks([]) };
 }

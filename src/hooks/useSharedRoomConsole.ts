@@ -104,6 +104,7 @@ export function useSharedRoomConsole(
   const currentRun = useRef<SharedRun | null>(null);
   const draft = useRef<Y.Doc>();
   const owner = useRef<string>();
+  const pendingStart = useRef<symbol>();
   const pendingPublish = useRef<{ snapshot: SharedConsoleSnapshot; timer: number }>();
   const lastPublishedState = useRef<ConsoleState>();
   const controlRef = useRef(onControl);
@@ -123,8 +124,9 @@ export function useSharedRoomConsole(
     const current = currentRun.current;
     if (next?.id !== current?.id || next?.draftVersion !== current?.draftVersion) resetDraft();
     currentRun.current = next;
+    keepRoomConnected?.(pendingStart.current !== undefined || sharedRunActive(next));
     setRun(next);
-  }, [resetDraft]);
+  }, [keepRoomConnected, resetDraft]);
 
   const loseOwnership = useCallback(() => {
     if (!owner.current) return;
@@ -282,6 +284,7 @@ export function useSharedRoomConsole(
       setDetachedRun(value);
     });
     const clearRun = () => {
+      pendingStart.current = undefined;
       loseOwnership();
       setStartedRunId(undefined);
       setCurrentRun(null);
@@ -307,6 +310,8 @@ export function useSharedRoomConsole(
     read(() => active);
     return () => {
       active = false;
+      pendingStart.current = undefined;
+      keepRoomConnected?.(false);
       socket.off('room-console:state', state);
       socket.off('room-console:toggle', toggle);
       socket.off('room-console:control', control);
@@ -326,13 +331,9 @@ export function useSharedRoomConsole(
       batchDraft.current?.destroy();
       batchDraft.current = undefined;
     };
-  }, [socket, joined, roomId, revision, telegramId, read, loseOwnership, resetDraft, setCurrentRun, applyBatchForm]);
+  }, [socket, joined, roomId, revision, telegramId, read, loseOwnership, resetDraft, setCurrentRun, applyBatchForm, keepRoomConnected]);
 
   const isRunning = sharedRunActive(run);
-  useEffect(() => {
-    keepRoomConnected?.(isRunning);
-    return () => keepRoomConnected?.(false);
-  }, [isRunning, keepRoomConnected]);
 
   const toggle = (value: boolean) => {
     if (saving) return;
@@ -344,8 +345,23 @@ export function useSharedRoomConsole(
   };
 
   const start = useCallback((mode: RunMode) => new Promise<string | undefined>(resolve => {
+    if (pendingStart.current !== undefined) {
+      resolve(undefined);
+      return;
+    }
+    const attempt = Symbol();
+    pendingStart.current = attempt;
+    // Keep the socket through the wait for the room's acknowledgement.
+    keepRoomConnected?.(true);
     request<{ ok: boolean; id: string }>('start', { mode }, result => {
-      if (result?.ok && currentRun.current?.id === result.id) {
+      if (pendingStart.current !== attempt) {
+        resolve(undefined);
+        return;
+      }
+      pendingStart.current = undefined;
+      const activeRun = sharedRunActive(currentRun.current);
+      keepRoomConnected?.(activeRun);
+      if (result?.ok && activeRun && currentRun.current?.id === result.id) {
         owner.current = result.id;
         setStartedRunId(result.id);
         lastPublishedState.current = undefined;
@@ -355,7 +371,12 @@ export function useSharedRoomConsole(
         resolve(undefined);
       }
     });
-  }), [request]);
+  }), [keepRoomConnected, request]);
+
+  const ownsRun = useCallback((id: string) => {
+    const current = currentRun.current;
+    return owner.current === id && current?.id === id && sharedRunActive(current);
+  }, []);
 
   const publish = useCallback((snapshot: SharedConsoleSnapshot) => {
     const id = owner.current;
@@ -472,7 +493,7 @@ export function useSharedRoomConsole(
   });
 
   return {
-    enabled, saving, toggle, showIntro, dismissIntro, startedRunId, run, isRunning, line, cursors: cursorPositions, start, publish, edit, moveCursor, send,
+    enabled, saving, toggle, showIntro, dismissIntro, startedRunId, run, isRunning, line, cursors: cursorPositions, start, ownsRun, publish, edit, moveCursor, send,
     clearOutput: () => {
       const current = currentRun.current;
       if (current?.snapshot.state === 'detached' || !enabled) {

@@ -2,6 +2,9 @@ import { act, renderHook } from "@testing-library/react";
 import { io } from "socket.io-client";
 import * as Y from "yjs";
 import { useWebSocket } from "./useWebSocket";
+import { useSharedRoomConsole, type SharedConsoleSnapshot } from "./useSharedRoomConsole";
+import { useConsoleExecution } from "./useConsoleExecution";
+import { api } from "../services/api";
 import { savePendingCodeUpdate } from "../services/reliableCodeQueue";
 import * as reliableCodeQueue from "../services/reliableCodeQueue";
 
@@ -12,14 +15,25 @@ jest.mock("../utils/roomToken", () => ({ isRoomTokenExpired: jest.fn(() => false
 const mockedIo = io as jest.Mock;
 
 const createSocket = () => {
-  const handlers = new Map<string, (data?: any) => void>();
+  const handlers = new Map<string, (...args: any[]) => void>();
+  const listeners = new Map<string, Set<(...args: any[]) => void>>();
   const serverDoc = new Y.Doc();
   const socket: any = {
     connected: true,
     disconnected: false,
     active: true,
     on: jest.fn((event, callback) => {
-      handlers.set(event, callback);
+      if (!listeners.has(event)) {
+        listeners.set(event, new Set());
+        handlers.set(event, (...args) => {
+          listeners.get(event)?.forEach(listener => listener(...args));
+        });
+      }
+      listeners.get(event)?.add(callback);
+      return socket;
+    }),
+    off: jest.fn((event, callback) => {
+      listeners.get(event)?.delete(callback);
       return socket;
     }),
     connect: jest.fn(),
@@ -61,6 +75,10 @@ const createSocket = () => {
       }
       Y.applyUpdate(serverDoc, new Uint8Array(payload.update));
       ack(null, { ok: true, persisted: true, sequence: payload.sequence });
+    } else if (event === "room-console" && payload.action === "read") {
+      ack(null, { ok: true, enabled: true, run: null });
+    } else if (event === "room-console" && payload.action === "intro") {
+      ack(null, { ok: true, seen: true });
     }
     return socket;
   });
@@ -72,6 +90,52 @@ const flushAsyncWork = async () => {
     await Promise.resolve();
   }
 };
+
+const renderJoinedConsole = (socket: ReturnType<typeof createSocket>) => {
+  mockedIo.mockReturnValue(socket);
+  const view = renderHook(() => {
+    const room = useWebSocket({
+      socketUrl: "wss://rooms.test",
+      myTelegramId: "teacher-1",
+      roomId: "room-1",
+      roomToken: "teacher-token",
+    });
+    const execution = useConsoleExecution();
+    const shared = useSharedRoomConsole(
+      room.socket, room.isJoinedRoom, "room-1", room.telegramId, 0,
+      jest.fn(), execution.stop, room.keepRoomConnected, false,
+    );
+    return { room, shared, execution };
+  });
+  act(() => {
+    socket.handlers.get("connect")?.();
+    socket.handlers.get("joined")?.({
+      telegramId: "teacher-1", isTeacher: true, completed: false, language: "py",
+    });
+  });
+  expect(view.result.current.room.isJoinedRoom).toBe(true);
+  expect(view.result.current.shared.enabled).toBe(true);
+  socket.disconnect.mockImplementation(() => {
+    socket.connected = false;
+    socket.disconnected = true;
+    socket.handlers.get("disconnect")?.("io client disconnect");
+  });
+  return view.result;
+};
+
+const emitSharedRun = (socket: ReturnType<typeof createSocket>, state: SharedConsoleSnapshot["state"]) => {
+  socket.handlers.get("room-console:state")?.({
+    roomId: "room-1", revision: 0,
+    value: {
+      id: "run-1", mode: "console", draftVersion: 0, eof: false,
+      snapshot: { state, chunks: [], message: "", exitCode: null, deadline: 0 },
+    },
+  });
+};
+
+const sharedStartAck = (socket: ReturnType<typeof createSocket>) => socket.emit.mock.calls.find(
+  ([event, payload]: [string, { action?: string }]) => event === "room-console" && payload.action === "start",
+)?.[2];
 
 describe("useWebSocket", () => {
   beforeEach(() => {
@@ -1251,6 +1315,105 @@ describe("useWebSocket", () => {
     expect(mockedIo).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the room connected when the tab hides during shared start and pauses after completion", async () => {
+    const socket = createSocket();
+    const result = renderJoinedConsole(socket);
+
+    let start: Promise<string | undefined>;
+    await act(async () => {
+      start = result.current.shared.start("console");
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flushAsyncWork();
+    });
+    expect(socket.emit.mock.calls.some(([event]: [string]) => event === "client-lifecycle")).toBe(false);
+    expect(socket.disconnect).not.toHaveBeenCalled();
+
+    await act(async () => {
+      const acknowledge = sharedStartAck(socket);
+      expect(acknowledge).toBeDefined();
+      emitSharedRun(socket, "connecting");
+      acknowledge(null, { ok: true, id: "run-1" });
+      await expect(start).resolves.toBe("run-1");
+    });
+
+    await act(async () => {
+      emitSharedRun(socket, "finished");
+      jest.advanceTimersByTime(0);
+      await flushAsyncWork();
+    });
+    const lifecycle = socket.emit.mock.calls.find(([event]: [string]) => event === "client-lifecycle");
+    expect(lifecycle?.[1]).toMatchObject({ state: "hidden" });
+    act(() => lifecycle?.[2](null, { ok: true, persisted: true }));
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
+    expect(result.current.room.isJoinedRoom).toBe(false);
+    expect(result.current.shared.run).toBeNull();
+  });
+
+  it("ignores an accepted shared start that arrives after the room socket has disconnected", async () => {
+    const socket = createSocket();
+    const result = renderJoinedConsole(socket);
+    let start: Promise<string | undefined>;
+    await act(async () => {
+      start = result.current.shared.start("console");
+      const acknowledge = sharedStartAck(socket);
+      expect(acknowledge).toBeDefined();
+      emitSharedRun(socket, "connecting");
+      socket.disconnect();
+      acknowledge(null, { ok: true, id: "run-1" });
+      await expect(start).resolves.toBeUndefined();
+    });
+    expect(result.current.room.isJoinedRoom).toBe(false);
+    expect(result.current.shared.run).toBeNull();
+  });
+
+  it("revokes ownership if the room disconnects between the start acknowledgement and execution", async () => {
+    const socket = createSocket();
+    const result = renderJoinedConsole(socket);
+    const execute = jest.fn();
+    await act(async () => {
+      const start = result.current.shared.start("console").then(id => {
+        if (id && result.current.shared.ownsRun(id)) execute();
+      });
+      emitSharedRun(socket, "connecting");
+      sharedStartAck(socket)(null, { ok: true, id: "run-1" });
+      expect(result.current.shared.ownsRun("run-1")).toBe(true);
+      socket.disconnect();
+      await start;
+    });
+    expect(result.current.shared.ownsRun("run-1")).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("cancels the replacement console connection when the room disconnects", async () => {
+    const socket = createSocket();
+    const transport: { send: jest.Mock; close: jest.Mock; onopen?: () => void }[] = [];
+    jest.spyOn(api, "consoleTicket").mockResolvedValue({ ticket: "test-ticket", protocol: 1, seconds: 30 });
+    jest.spyOn(window, "WebSocket").mockImplementation(() => {
+      const ws = { send: jest.fn(), close: jest.fn() };
+      transport.push(ws);
+      return ws as unknown as WebSocket;
+    });
+    const result = renderJoinedConsole(socket);
+    await act(async () => {
+      const start = result.current.shared.start("console").then(id => {
+        if (id && result.current.shared.ownsRun(id)) return result.current.execution.start("print(1)", "py", "shared");
+      });
+      emitSharedRun(socket, "connecting");
+      sharedStartAck(socket)(null, { ok: true, id: "run-1" });
+      await start;
+    });
+    act(() => jest.advanceTimersByTime(2500));
+    expect(transport).toHaveLength(2);
+    act(() => socket.disconnect());
+    transport.forEach(ws => {
+      act(() => ws.onopen?.());
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      expect(ws.send).not.toHaveBeenCalled();
+    });
+    expect(result.current.execution.state).toBe("finished");
+  });
+
   it("disconnects a hidden tab after the snapshot acknowledgement timeout", async () => {
     const socket = createSocket();
     mockedIo.mockReturnValue(socket);
@@ -1275,6 +1438,38 @@ describe("useWebSocket", () => {
     act(() => jest.advanceTimersByTime(1_500));
     expect(socket.disconnect).not.toHaveBeenCalled();
     act(() => jest.advanceTimersByTime(1_500));
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a pending hidden-tab suspension when a shared run arrives and ignores its late acknowledgement", async () => {
+    const socket = createSocket();
+    mockedIo.mockReturnValue(socket);
+    const { result } = renderHook(() => useWebSocket({
+      socketUrl: "wss://rooms.test",
+      myTelegramId: "teacher-1",
+      roomId: "room-1",
+      roomToken: "teacher-token",
+    }));
+    act(() => socket.handlers.get("connect")?.());
+
+    const lifecycleCalls = () => socket.emit.mock.calls.filter(([event]: [string]) => event === "client-lifecycle");
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flushAsyncWork();
+    });
+    expect(lifecycleCalls()).toHaveLength(1);
+
+    act(() => result.current.keepRoomConnected(true));
+    await act(async () => {
+      result.current.keepRoomConnected(false);
+      jest.advanceTimersByTime(0);
+      await flushAsyncWork();
+    });
+    expect(lifecycleCalls()).toHaveLength(2);
+    act(() => lifecycleCalls()[0][2](null, { ok: true, persisted: true }));
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    act(() => lifecycleCalls()[1][2](null, { ok: true, persisted: true }));
     expect(socket.disconnect).toHaveBeenCalledTimes(1);
   });
 
