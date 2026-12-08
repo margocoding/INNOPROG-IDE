@@ -109,9 +109,10 @@ jest.mock("../SubmitModal/SubmitModal", () => ({
 }));
 jest.mock("../TaskDescription/TaskDescription", () => ({
   __esModule: true,
-  default: ({ task, desktopSidebar, desktopWidth }: any) => (
+  default: ({ task, desktopSidebar, desktopWidth, restrictSelection }: any) => (
     <div
       data-testid="task"
+      data-restrict-selection={String(restrictSelection)}
       data-desktop-sidebar={String(Boolean(desktopSidebar))}
       data-desktop-width={desktopWidth}
     >
@@ -357,6 +358,16 @@ describe("IDE", () => {
     expect(container.querySelector("footer")).toHaveAttribute("data-compact-embedded", "false");
     message("https://app.innoprog.ru", 10030, false);
     expect(container.querySelector("footer")).toHaveAttribute("data-compact-embedded", "true");
+  });
+
+  it.each([false, true])("applies the requested task selection restriction (%s)", async (restricted) => {
+    const selectionParam = restricted ? "&restrict_task_selection=1" : "";
+    window.history.replaceState({}, "", `/?client_id=123&task_id=10030&answer_id=a&platforma=app${selectionParam}`);
+    (api.getTask as jest.Mock).mockResolvedValue({ id: 10030, title: "Copy selection fixture", answers: [{}] });
+    (api.getSubmitCode as jest.Mock).mockResolvedValue({ status: "success", has_saved_code: false });
+    render(<IDE telegramId="123" />);
+    await waitFor(() => expect(api.getTask).toHaveBeenCalled());
+    expect(screen.getByTestId("task")).toHaveAttribute("data-restrict-selection", String(restricted));
   });
 
   it("renders standalone editor, runs actions and remembers resizing", () => {

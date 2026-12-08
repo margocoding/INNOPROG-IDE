@@ -11,6 +11,7 @@ import { type TaskScrollSync, useTaskScrollSync } from "./useTaskScrollSync";
 interface TaskDescriptionProps {
 	task: Task | null;
 	showTeacherTests?: boolean;
+	restrictSelection?: boolean;
 	lesson?: RoomLessonTask | null;
 	language?: string;
 	hideTopSpacing?: boolean;
@@ -22,6 +23,7 @@ interface TaskDescriptionProps {
 const TaskDescription: React.FC<TaskDescriptionProps> = ({
 	task,
 	showTeacherTests = false,
+	restrictSelection = false,
 	lesson,
 	language,
 	hideTopSpacing = false,
@@ -118,7 +120,7 @@ const TaskDescription: React.FC<TaskDescriptionProps> = ({
 								? lesson.descriptionFormat === "markdown"
 									? <LazyLessonMarkdown source={lesson.description} language={lesson.language} />
 								: <div className="room-focus-text whitespace-pre-wrap break-words">{lesson.description}</div>
-								: <div className="task-description-content" dangerouslySetInnerHTML={legacyHtml} />}
+								: <div className={`task-description-content${restrictSelection ? " restrict-task-selection" : ""}`} dangerouslySetInnerHTML={legacyHtml} />}
 							{hasPublicExample && (
 								<>
 									<h3 className="task-example-title">Пример</h3>

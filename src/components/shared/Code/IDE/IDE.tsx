@@ -1208,6 +1208,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           language={language}
           task={displayTask}
           showTeacherTests={isCabinetTask}
+          restrictSelection={Boolean(taskId) && !roomId && searchParams.get("restrict_task_selection") === "1"}
           lesson={lessonTask}
           hideTopSpacing={isEmbeddedApp || Boolean(lessonTask)}
           desktopSidebar={desktopTaskMode}
