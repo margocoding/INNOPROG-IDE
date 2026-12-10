@@ -326,33 +326,14 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     webSocketData?.keepRoomConnected,
     shareSelections,
   );
-  const lastDetachedBatch = useRef<typeof shared.detachedBatch>();
-  useEffect(() => {
-    const form = shared.detachedBatch;
-    if (!form || form === lastDetachedBatch.current) return;
-    lastDetachedBatch.current = form;
-    if (isOpen) return;
-    setInputData(form.input);
-    setOutputData(form.output);
-    setIsInputData(form.inputEnabled);
-    setIsOutputData(form.outputEnabled);
-    setSubmitResult("no_data");
-    onOpen();
-  }, [shared.detachedBatch, isOpen, onOpen]);
-  const batchForm = shared.batchForm?.open && !isOpen ? shared.batchForm : undefined;
-  const closeRunDialog = () => {
-    if (batchForm) shared.closeBatchForm();
-    else onClose();
-  };
-
   const { isRunning, executionAction, embeddedTaskGrading, checkProgress, outputMismatch, programOutput, outputImages, sqlResults, handleRunCode: runCode, onSendCheck, setCurrentCode } =
     useCodeExecution({
       currentAnswer,
       sqliteWorkspace,
       task,
       code,
-      inputData: batchForm ? (batchForm.inputEnabled ? batchForm.input : "") : isInputData ? inputData : "",
-      outputData: batchForm ? (batchForm.outputEnabled ? batchForm.output : "") : isOutputData ? outputData : "",
+      inputData: isInputData ? inputData : "",
+      outputData: isOutputData ? outputData : "",
       roomWorkspace: Boolean(lesson?.revision),
       taskId,
       answer_id,
@@ -494,15 +475,12 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
 
   const onModalRunCode = useCallback(async () => {
     if (!task?.answers?.length || !taskId) {
-      if (shared.enabled) shared.openBatchForm();
-      else {
-        setSubmitResult("no_data");
-        onOpen();
-      }
+      setSubmitResult("no_data");
+      onOpen();
     } else {
       await handleRunCode();
     }
-  }, [handleRunCode, onOpen, shared.enabled, shared.openBatchForm, task?.answers?.length, taskId]);
+  }, [handleRunCode, onOpen, task?.answers?.length, taskId]);
 
   const isRoomLoading = Boolean(
     roomId && !hasJoinedOnce && showBlockingLoader &&
@@ -513,7 +491,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     if (
       isRoomLoading || primaryActionPendingRef.current ||
       isRunning || consoleBusy ||
-      (isOpen && !showEmbeddedRejection) || batchForm || shared.showIntro ||
+      (isOpen && !showEmbeddedRejection) || shared.showIntro ||
       (lesson?.revision && webSocketData?.codeSyncState !== "synchronized") ||
       (taskId &&
         (!taskDataReady || !initialCodeReady || initialCodeLoadFailed))
@@ -562,7 +540,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     isConfigurationMode,
     isHtmlMode,
     isOpen,
-    batchForm,
     isRunning,
     isRoomLoading,
     onModalRunCode,
@@ -584,7 +561,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         !event.altKey && !event.shiftKey;
 
       if (!isRunShortcut || event.isComposing || event.defaultPrevented ||
-          (isOpen && !showEmbeddedRejection) || batchForm || shared.showIntro) {
+          (isOpen && !showEmbeddedRejection) || shared.showIntro) {
         return;
       }
 
@@ -598,7 +575,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     return () => {
       window.removeEventListener("keydown", handleRunShortcut, true);
     };
-  }, [batchForm, isOpen, runPrimaryAction, shared.showIntro, showEmbeddedRejection]);
+  }, [isOpen, runPrimaryAction, shared.showIntro, showEmbeddedRejection]);
 
   useEffect(() => {
     if (webSocketData?.language) {
@@ -1129,36 +1106,24 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         />
       )}
 
-      <SharedConsoleIntro open={shared.showIntro && !isRoomLoading && !isOpen && !batchForm}
+      <SharedConsoleIntro open={shared.showIntro && !isRoomLoading && !isOpen}
         onDismiss={shared.dismissIntro} />
 
       <SubmitModal
-        isOpen={(isOpen && !showEmbeddedRejection) || Boolean(batchForm)}
-        onOpenChange={batchForm ? open => { if (!open) closeRunDialog(); } : onOpenChange}
-        onClose={closeRunDialog}
-        submitResult={batchForm ? "no_data" : submitResult}
+        isOpen={isOpen && !showEmbeddedRejection}
+        onOpenChange={onOpenChange}
+        onClose={onClose}
+        submitResult={submitResult}
         submitMessage={submitMessage}
         isRunning={isRunning}
-        inputData={batchForm?.input ?? inputData}
+        inputData={inputData}
         setInputData={setInputData}
-        outputData={batchForm?.output ?? outputData}
+        outputData={outputData}
         setOutputData={setOutputData}
-        isInputData={batchForm?.inputEnabled ?? isInputData}
-        setIsInputData={batchForm ? value => { shared.setBatchOption("inputEnabled", value); } : setIsInputData}
-        isOutputData={batchForm?.outputEnabled ?? isOutputData}
-        setIsOutputData={batchForm ? value => { shared.setBatchOption("outputEnabled", value); } : setIsOutputData}
-        batchCollaboration={batchForm ? {
-          showMarkers: shareSelections,
-          edit: shared.editBatch,
-          moveCursor: shared.moveBatchCursor,
-          cursors: shared.batchCursorPositions.flatMap(cursor => {
-            const member = webSocketData?.roomMembers.find(item => item.telegramId === cursor.telegramId && item.online);
-            return member ? [{
-              id: cursor.telegramId, field: cursor.field, index: cursor.index,
-              color: member.userColor || '#9c78ff', local: cursor.telegramId === telegramId,
-            }] : [];
-          }),
-        } : undefined}
+        isInputData={isInputData}
+        setIsInputData={setIsInputData}
+        isOutputData={isOutputData}
+        setIsOutputData={setIsOutputData}
         onApply={handleRunCode}
         showNextAction={isEmbeddedApp && Boolean(taskId)}
         onNext={handleEmbeddedTaskNext}
