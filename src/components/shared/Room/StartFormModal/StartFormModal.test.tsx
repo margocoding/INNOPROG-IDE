@@ -18,7 +18,6 @@ describe("StartFormModal", () => {
     render(
       <StartFormModal
         isOpen
-        onOpen={jest.fn()}
         onOpenChange={change}
         onSendForm={send}
         currentUsername="Old"
@@ -38,7 +37,6 @@ describe("StartFormModal", () => {
     render(
       <StartFormModal
         isOpen
-        onOpen={jest.fn()}
         onOpenChange={jest.fn()}
         onSendForm={send}
       />,
@@ -49,7 +47,7 @@ describe("StartFormModal", () => {
 });
 
 it("suggests the profile only in an empty field and leaves manual edits intact", () => {
-  const props = { isOpen: true, onOpen: jest.fn(), onOpenChange: jest.fn(), onSendForm: jest.fn() };
+  const props = { isOpen: true, onOpenChange: jest.fn(), onSendForm: jest.fn() };
   const { rerender } = render(<StartFormModal {...props} />);
   const field = screen.getByLabelText("Имя участника");
   rerender(<StartFormModal {...props} suggestedName="Анна Мирова" />);
@@ -63,7 +61,7 @@ it("suggests the profile only in an empty field and leaves manual edits intact",
 it("never saves a profile suggestion exceeding the room name limit", () => {
   const send = jest.fn();
   const previous = localStorage.getItem("innoprog-username");
-  render(<StartFormModal isOpen onOpen={jest.fn()} onOpenChange={jest.fn()}
+  render(<StartFormModal isOpen onOpenChange={jest.fn()}
     suggestedName={"а".repeat(241)} onSendForm={send} />);
   const field = screen.getByLabelText("Имя участника");
   expect(field).toHaveValue("а".repeat(120));

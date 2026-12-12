@@ -13,7 +13,6 @@ const MAX_NAME_LENGTH = 120;
 
 interface IProps {
   onSendForm: (username?: string) => void;
-  onOpen: () => void;
   onOpenChange: (val: boolean) => void;
   isOpen: boolean;
   currentUsername?: string;
@@ -62,9 +61,6 @@ const StartFormModal: React.FC<IProps> = ({
             value={username}
             onChange={(e) => setDraft(e.target.value)}
           />
-          {suggestedName && (
-            <p className="text-sm">Участники уже видят ваш профиль INNOPROG. Здесь можно изменить только имя в комнате.</p>
-          )}
         </ModalBody>
         <ModalFooter>
           <Button color="secondary" onPress={onSubmit}>

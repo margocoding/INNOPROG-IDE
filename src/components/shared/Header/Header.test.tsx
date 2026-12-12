@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Header from "./Header";
 import { toast } from "react-toastify";
 
@@ -7,6 +7,9 @@ jest.mock("@heroui/react", () => ({
   useDisclosure: () => ({
     isOpen: true, onOpen: mockOpen, onOpenChange: jest.fn(),
   }),
+  Modal: ({ children }: any) => <div role="dialog">{children}</div>,
+  ModalHeader: ({ children }: any) => <div>{children}</div>,
+  ModalContent: ({ children }: any) => <div>{children}</div>,
   Popover: ({ children }: any) => <div>{children}</div>,
   PopoverTrigger: ({ children }: any) => <div>{children}</div>,
   PopoverContent: ({ children }: any) => <div>{children}</div>,
@@ -75,7 +78,7 @@ describe("Header", () => {
       />,
     );
     expect(screen.getByText("settings")).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle("Нажмите чтобы изменить имя"));
+    fireEvent.click(screen.getByTitle("Изменить моё имя в комнате"));
     expect(mockOpen).toHaveBeenCalled();
     fireEvent.click(screen.getByText("edit-profile"));
     expect(onEditMember).toHaveBeenCalledWith("Self edited", "self");
@@ -125,7 +128,7 @@ it("shows one full name in place of each verified alias and preserves guest name
   expect(screen.getAllByText("Анна Мирова")).toHaveLength(2);
   expect(screen.queryByText(/^(Имя|Фамилия):/)).toBeNull();
   expect(screen.getAllByText("Псевдоним")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Изменить моё имя в комнате" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Изменить моё имя в комнате" })).toBeNull();
   const images = screen.getAllByAltText(/Фото профиля/);
   expect(images).toHaveLength(2);
   images.forEach(image => {
@@ -133,4 +136,37 @@ it("shows one full name in place of each verified alias and preserves guest name
     fireEvent.error(image);
   });
   expect(screen.getAllByText("АМ")).toHaveLength(4);
+});
+
+it.each([true, false])("shows the live verified profile from the header and the list (owner = %s)", isTeacher => {
+  const onEditMember = jest.fn();
+  const me = { ...members[0], profile: { first_name: "Анна", last_name: "Мирова", position: "Разработчик" } };
+  const peer = { ...members[1], online: true, profile: { first_name: "Алексей", last_name: "Смирнов" } };
+  const header = (person: typeof me) => <Header roomId="abc" myTelegramId="self"
+    members={[person, peer]} isTeacher={isTeacher} onEditMember={onEditMember} />;
+  const { rerender } = render(header(me));
+  fireEvent.click(screen.getByTitle("Открыть профиль — Анна Мирова"));
+  const card = within(screen.getByRole("dialog"));
+  expect(card.getByText("Анна Мирова")).toBeInTheDocument();
+  expect(card.getByText("Разработчик")).toBeInTheDocument();
+  expect(screen.queryByText("edit-profile")).toBeNull();
+  rerender(header({ ...me, profile: undefined }));
+  expect(screen.queryByText("Анна Мирова")).toBeNull();
+  expect(screen.queryByText("Разработчик")).toBeNull();
+  fireEvent.click(screen.getByText("Алексей Смирнов"));
+  expect(within(screen.getByRole("dialog")).getByText("Алексей Смирнов")).toBeInTheDocument();
+  expect(screen.queryByText("edit-profile")).toBeNull();
+  expect(onEditMember).not.toHaveBeenCalled();
+});
+
+it("allows only the room owner to edit a guest alias other than their own", () => {
+  const onEditMember = jest.fn();
+  const { rerender } = render(<Header roomId="abc" myTelegramId="self" members={members} />);
+  fireEvent.click(screen.getByText("Other"));
+  expect(within(screen.getByRole("dialog")).getByText("Other")).toBeInTheDocument();
+  expect(screen.queryByText("edit-profile")).toBeNull();
+  rerender(<Header roomId="abc" myTelegramId="self" members={members} isTeacher onEditMember={onEditMember} />);
+  fireEvent.click(screen.getByRole("button", { name: "Изменить имя — Other" }));
+  fireEvent.click(screen.getByText("edit-profile"));
+  expect(onEditMember).toHaveBeenCalledWith("Other edited", "other");
 });

@@ -13,6 +13,7 @@ import Settings, { type SharedConsoleSetting } from "../Room/Settings/Settings";
 import { RoomMember } from "../../../hooks/useWebSocket";
 import StartFormModal from "../Room/StartFormModal/StartFormModal";
 import RoomAvatar, { profileName } from "./RoomAvatar";
+import MemberProfileModal from "./MemberProfileModal";
 import "./Header.css";
 
 interface IProps {
@@ -50,24 +51,35 @@ const Header: React.FC<IProps> = ({
 }) => {
   const logo = lightTheme ? "/logo-light.png" : "/logo.svg";
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
-  const [editingMember, setEditingMember] = React.useState<RoomMember | null>(
-    null
-  );
+  const [selection, setSelection] = React.useState<{ roomId: string; id: string; edit: boolean }>();
   const [showMembersCard, setShowMembersCard] = React.useState<boolean>(false);
 
+  // Resolve the current socket data on every render. Never keep a snapshot of a
+  // signed-in user's name, photo or position after their profile is cleared.
+  const selectedMember = selection && selection.roomId === roomId
+    ? members?.find(member => member.telegramId === selection.id)
+    : undefined;
+  const canEdit = (member: RoomMember) =>
+    !member.profile && (member.telegramId === myTelegramId || isTeacher);
+  const editing = selectedMember && selection?.edit && canEdit(selectedMember);
+
   const handleMemberClick = (member: RoomMember) => {
-    // Разрешаем редактировать только свой профиль
-    if (member.telegramId === myTelegramId || isTeacher) {
-      setEditingMember(member);
-      onOpen();
-    }
+    if (!roomId) return;
+    setSelection({ roomId, id: member.telegramId, edit: canEdit(member) });
+    setShowMembersCard(false);
+    onOpen();
   };
 
   const handleEditSubmit = (username?: string) => {
-    if (onEditMember) {
-      onEditMember(username, editingMember?.telegramId);
-    }
-    setEditingMember(null);
+    if (editing) onEditMember?.(username, selectedMember.telegramId);
+  };
+
+  const memberAction = (member: RoomMember) => {
+    const name = profileName(member) || member.username || member.telegramId;
+    if (!canEdit(member)) return `Открыть профиль — ${name}`;
+    return member.telegramId === myTelegramId
+      ? "Изменить моё имя в комнате"
+      : `Изменить имя — ${name}`;
   };
 
   // Функции для работы с участниками
@@ -186,10 +198,8 @@ const Header: React.FC<IProps> = ({
             {mobileVisibleMembers.map((member) => (
               <button
                 type="button"
-                disabled={!isTeacher && member.telegramId !== myTelegramId}
-                aria-label={member.telegramId === myTelegramId
-                  ? "Изменить моё имя в комнате"
-                  : profileName(member) || member.username || member.telegramId}
+                aria-label={memberAction(member)}
+                aria-haspopup="dialog"
                 key={member.telegramId}
                 className={`room-header-avatar border-2 p-[2px] md:p-[3px] rounded-full cursor-pointer transition-all duration-200 hover:scale-105 flex-shrink-0 ${
                   member?.userColor && `border-[${member?.userColor}]`
@@ -198,13 +208,7 @@ const Header: React.FC<IProps> = ({
                   borderColor: member?.userColor,
                 }}
                 onClick={() => handleMemberClick(member)}
-                title={
-                  member.telegramId === myTelegramId
-                    ? "Нажмите чтобы изменить имя"
-                    : `Участник: ${profileName(member) || member.username || member.telegramId} ${
-                        member.online ? "(онлайн)" : "(оффлайн)"
-                      }`
-                }
+                title={memberAction(member)}
               >
                 <span
                   className={`bg-[#444] h-8 w-8 md:h-12 md:w-12 flex items-center justify-center rounded-full text-white text-xs md:text-sm font-medium transition-opacity duration-200 ${
@@ -301,17 +305,17 @@ const Header: React.FC<IProps> = ({
 
                   <div className="max-h-[min(20rem,50vh)] overflow-y-auto space-y-2 w-full">
                     {sortedMembers.map((member) => (
-                      <div
+                      <button
+                        type="button"
+                        aria-label={memberAction(member)}
+                        aria-haspopup="dialog"
                         key={member.telegramId}
-                        className={`flex items-center gap-3 p-2 rounded-lg transition-all duration-300 cursor-pointer hover:bg-ide-editor bg-ide-secondary border border-ide-border ${
+                        className={`w-full text-left flex items-center gap-3 p-2 rounded-lg transition-all duration-300 cursor-pointer hover:bg-ide-editor bg-ide-secondary border border-ide-border ${
                           !member.online && "opacity-60"
                         }`}
-                        onClick={() => {
-                          handleMemberClick(member);
-                          setShowMembersCard(false);
-                        }}
+                        onClick={() => handleMemberClick(member)}
                       >
-                        <div
+                        <span
                           className="border-2 p-[2px] rounded-full"
                           style={{
                             borderColor: member?.userColor || "#666",
@@ -324,10 +328,10 @@ const Header: React.FC<IProps> = ({
                           >
                             <RoomAvatar member={member} roomId={roomId} />
                           </span>
-                        </div>
+                        </span>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
+                        <span className="flex-1 min-w-0">
+                          <span className="flex items-center gap-2">
                             <span
                               className={`text-sm font-medium truncate ${
                                 member.online
@@ -344,10 +348,10 @@ const Header: React.FC<IProps> = ({
                                 Вы
                               </span>
                             )}
-                          </div>
+                          </span>
 
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <div
+                          <span className="flex items-center gap-2 mt-0.5">
+                            <span
                               className={`w-2 h-2 rounded-full ${
                                 member.online
                                   ? "bg-ide-button-primary"
@@ -357,16 +361,13 @@ const Header: React.FC<IProps> = ({
                             <span className="text-xs text-ide-text-secondary">
                               {member.online ? "Онлайн" : "Оффлайн"}
                             </span>
-                          </div>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                      </button>
                     ))}
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-ide-border flex justify-between gap-3 items-center">
-                    <span className="text-xs text-ide-text-secondary">
-                      Нажмите на участника для редактирования
-                    </span>
+                  <div className="mt-3 pt-3 border-t border-ide-border flex justify-end">
                     <button
                       onClick={() => setShowMembersCard(false)}
                       className="text-xs text-ide-button-primary hover:text-ide-button-primary-hover transition-colors duration-200 hover:underline"
@@ -381,15 +382,22 @@ const Header: React.FC<IProps> = ({
         )}
       </header>
 
-      <StartFormModal
-        isOpen={isOpen}
-        onOpen={onOpen}
-        onOpenChange={onOpenChange}
-        onSendForm={handleEditSubmit}
-        currentUsername={editingMember?.username || ""}
-        suggestedName={editingMember?.isYourself && self ? profileName(self) : undefined}
-        rememberName={editingMember?.telegramId === myTelegramId}
-      />
+      {selectedMember && roomId && (editing ? (
+        <StartFormModal
+          isOpen={isOpen}
+          onOpenChange={onOpenChange}
+          onSendForm={handleEditSubmit}
+          currentUsername={selectedMember.username || ""}
+          rememberName={selectedMember.telegramId === myTelegramId}
+        />
+      ) : (
+        <MemberProfileModal
+          isOpen={isOpen}
+          onOpenChange={onOpenChange}
+          roomId={roomId}
+          member={selectedMember}
+        />
+      ))}
     </>
   );
 };
