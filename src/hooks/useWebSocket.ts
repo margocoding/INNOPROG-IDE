@@ -1,3 +1,4 @@
+import { syncRoomProfile } from "../services/api";
 import type { LessonSelection, RoomLessonState } from '../types/roomLesson';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
@@ -178,6 +179,11 @@ interface UseWebSocketProps {
 }
 
 export interface RoomMember {
+    profile?: {
+        first_name: string | null;
+        last_name: string | null;
+        avatar_url: string | null;
+    };
     telegramId: string;
     online: boolean;
     isYourself: boolean;
@@ -245,6 +251,7 @@ export const useWebSocket = ({
     const [isCodeQueueRestored, setIsCodeQueueRestored] = useState(false);
 
     const socketRef = useRef<Socket | null>(null);
+    const profileSocket = useRef<string>();
     const socketUrlRef = useRef<string>(socketUrl);
     const myTelegramIdRef = useRef<string>(myTelegramId || "");
     const assignedColorsRef = useRef<Map<string, string>>(new Map());
@@ -1356,6 +1363,10 @@ export const useWebSocket = ({
         socket.on("room-lesson:changed", applyLesson);
         socket.on("joined", (eventData) => {
             applyLesson(eventData.lesson);
+            if (roomIdRef.current && roomTokenRef.current && socket.id) {
+                void syncRoomProfile(roomIdRef.current, roomTokenRef.current, socket.id, !!profileSocket.current);
+                profileSocket.current = socket.id;
+            }
             joinWithoutSavedIdTriedRef.current = false;
             setCodeEdits([]);
             setIsJoinedRoom(true);
@@ -1914,6 +1925,20 @@ export const useWebSocket = ({
                 .catch(() => undefined);
         };
 
+        // A tab can retain its socket during a shared run. Coalesce focus
+        // and visibility events and let a new socket's joined handler win.
+        let profileTimer: number | undefined;
+        const recheckProfile = () => {
+            const id = socketRef.current?.id;
+            if (document.hidden || !id || id !== profileSocket.current) return;
+            window.clearTimeout(profileTimer);
+            profileTimer = window.setTimeout(() => {
+                if (!document.hidden && socketRef.current?.id === id && roomIdRef.current && roomTokenRef.current) {
+                    void syncRoomProfile(roomIdRef.current, roomTokenRef.current, id, true);
+                }
+            }, 600);
+        };
+
         const handleVisibilityChange = () => {
             if (roomTabHidden()) {
                 const socket = socketRef.current;
@@ -1924,11 +1949,13 @@ export const useWebSocket = ({
 
             resumeHiddenSocket();
             syncOnActiveTab();
+            recheckProfile();
         };
 
         const handleWindowFocus = () => {
             if (roomTabHidden()) return;
             syncOnActiveTab();
+            recheckProfile();
         };
 
         window.addEventListener("beforeunload", handleBeforeUnload);
@@ -1966,6 +1993,7 @@ export const useWebSocket = ({
             cancelHiddenSuspendRef.current?.();
             clearFastCodeEdit();
             window.removeEventListener("beforeunload", handleBeforeUnload);
+            window.clearTimeout(profileTimer);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             window.removeEventListener("focus", handleWindowFocus);
         };

@@ -9,12 +9,15 @@ import {
 } from "@heroui/react";
 import React, { useCallback, useEffect } from "react";
 
+const MAX_NAME_LENGTH = 120;
+
 interface IProps {
   onSendForm: (username?: string) => void;
   onOpen: () => void;
   onOpenChange: (val: boolean) => void;
   isOpen: boolean;
   currentUsername?: string;
+  suggestedName?: string;
   rememberName?: boolean;
 }
 
@@ -23,17 +26,19 @@ const StartFormModal: React.FC<IProps> = ({
   onOpenChange,
   isOpen,
   currentUsername,
+  suggestedName,
   rememberName = true,
 }) => {
-  const [username, setUsername] = React.useState<string>("");
+  const [draft, setDraft] = React.useState<string>();
+  const username = draft ?? (currentUsername || suggestedName?.slice(0, MAX_NAME_LENGTH) || "");
 
   useEffect(() => {
-    if (isOpen) setUsername(currentUsername ?? "");
+    setDraft(undefined);
   }, [currentUsername, isOpen]);
 
   const onSubmit = useCallback(() => {
     const currentName = username.trim();
-    if (!currentName) return;
+    if (!currentName || currentName.length > MAX_NAME_LENGTH) return;
 
     if (rememberName) localStorage.setItem("innoprog-username", currentName);
     onSendForm(currentName);
@@ -51,11 +56,15 @@ const StartFormModal: React.FC<IProps> = ({
                 onSubmit();
               }
             }}
+            maxLength={MAX_NAME_LENGTH}
             aria-label="Имя участника"
             placeholder="Введите имя"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
           />
+          {suggestedName && (
+            <p className="text-sm">Участники уже видят ваш профиль INNOPROG. Здесь можно изменить только имя в комнате.</p>
+          )}
         </ModalBody>
         <ModalFooter>
           <Button color="secondary" onPress={onSubmit}>

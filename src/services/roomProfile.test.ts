@@ -1,0 +1,51 @@
+/** @jest-environment-options {"url":"https://ide.innoprog.ru/?roomId=test"} */
+import { clearPlatformAccessSession, syncRoomProfile } from "./api";
+
+const original = global.fetch;
+const request = jest.fn();
+beforeEach(() => {
+  clearPlatformAccessSession();
+  global.fetch = request.mockReset();
+});
+afterEach(() => {
+  global.fetch = original;
+  history.replaceState(null, "", "/");
+});
+
+it("associates a socket only via the same-origin HTTPS room endpoint", async () => {
+  request.mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "fixture" }) })
+    .mockResolvedValueOnce({ ok: true });
+  await syncRoomProfile("test", "room-proof", "socket");
+  expect(request).toHaveBeenNthCalledWith(1, "https://api.innoprog.ru/platform/session/refresh",
+    expect.objectContaining({ credentials: "include" }));
+  expect(request).toHaveBeenNthCalledWith(2, "/api/room/test/profile", expect.objectContaining({
+    method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    headers: expect.objectContaining({ Authorization: "Bearer fixture", "X-Room-Token": "room-proof" }),
+    body: JSON.stringify({ socketId: "socket" }),
+  }));
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+it("leaves anonymous and unavailable sessions as guests and ignores launch fragments", async () => {
+  request.mockResolvedValueOnce({ status: 401 }).mockRejectedValueOnce(new Error("offline"));
+  await syncRoomProfile("test", "room-proof", "socket");
+  await syncRoomProfile("test", "room-proof", "socket");
+  history.replaceState(null, "", "/#auth=test");
+  await syncRoomProfile("test", "room-proof", "socket");
+  expect(request).toHaveBeenCalledTimes(2);
+  for (const [url] of request.mock.calls) expect(url).toMatch(/session\/refresh$/);
+});
+
+it("rechecks the cookie on focus, replaces the account and clears the socket on logout", async () => {
+  for (const token of ["first", "second"]) {
+    request.mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: token }) })
+      .mockResolvedValueOnce({ ok: true });
+    await syncRoomProfile("test", "proof", "socket", true);
+    expect(request.mock.calls.at(-1)[1].headers.Authorization).toBe("Bearer " + token);
+  }
+  request.mockResolvedValueOnce({ status: 401 }).mockResolvedValueOnce({ ok: true });
+  await syncRoomProfile("test", "proof", "socket", true);
+  const options = request.mock.calls.at(-1)[1];
+  expect(options.headers.Authorization).toBeUndefined();
+  expect(options.body).toBe(JSON.stringify({ socketId: "socket", clear: true }));
+});

@@ -113,3 +113,24 @@ describe("Header", () => {
     expect(screen.queryByText("settings")).toBeNull();
   });
 });
+
+it("shows each verified room profile, keeps aliases and falls back safely", () => {
+  const avatar = "/api/room/abc/profile/avatar/11223344-5555-4444-8888-001122334455";
+  const profile = { first_name: "Анна", last_name: "Мирова", avatar_url: avatar };
+  render(<Header roomId="abc" myTelegramId="self" members={[
+    { ...members[0], username: "Я", profile: { ...profile, avatar_url: "https://example.org/a" } },
+    { ...members[1], username: "Псевдоним", online: true, profile },
+    { ...members[1], telegramId: "third", username: "Псевдоним", online: true },
+  ]} />);
+  expect(screen.getAllByText("Имя: Анна")).toHaveLength(2);
+  expect(screen.getAllByText("Фамилия: Мирова")).toHaveLength(2);
+  expect(screen.getAllByText("Псевдоним")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Изменить моё имя в комнате" })).toBeEnabled();
+  const images = screen.getAllByAltText(/Фото профиля/);
+  expect(images).toHaveLength(2);
+  images.forEach(image => {
+    expect(image).toHaveAttribute("src", avatar);
+    fireEvent.error(image);
+  });
+  expect(screen.getAllByText("ПС")).toHaveLength(4);
+});

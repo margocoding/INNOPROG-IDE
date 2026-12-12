@@ -12,6 +12,7 @@ import { RoomPermissions } from "../../../types/room";
 import Settings, { type SharedConsoleSetting } from "../Room/Settings/Settings";
 import { RoomMember } from "../../../hooks/useWebSocket";
 import StartFormModal from "../Room/StartFormModal/StartFormModal";
+import RoomAvatar from "./RoomAvatar";
 import "./Header.css";
 
 interface IProps {
@@ -54,7 +55,10 @@ const Header: React.FC<IProps> = ({
   );
   const [showMembersCard, setShowMembersCard] = React.useState<boolean>(false);
 
-  // Закрываем карточки при клике вне их
+  const suggestedName = (member: RoomMember) =>
+    [member.profile?.first_name, member.profile?.last_name].filter(Boolean).join(" ");
+  const displayName = (member: RoomMember) =>
+    member.username || suggestedName(member) || member.telegramId;
 
   const handleMemberClick = (member: RoomMember) => {
     // Разрешаем редактировать только свой профиль
@@ -87,7 +91,10 @@ const Header: React.FC<IProps> = ({
   }, [members]);
 
   const onlineMembers = sortedMembers.filter((member) => member.online);
-  const visibleMembers = onlineMembers.slice(0, 3);
+  const self = onlineMembers.find(member => member.isYourself && member.profile);
+  const visibleMembers = self
+    ? [self, ...onlineMembers.filter(member => member !== self)].slice(0, 3)
+    : onlineMembers.slice(0, 3);
   const telegramInitData = roomId
     ? undefined
     : window.Telegram?.WebApp?.initDataUnsafe;
@@ -144,7 +151,7 @@ const Header: React.FC<IProps> = ({
     }
 
   const compactOwnerHeader = Boolean(roomId && isTeacher);
-  const mobileVisibleMembers = isDesktop() ? visibleMembers : onlineMembers.slice(0, 2);
+  const mobileVisibleMembers = isDesktop() ? visibleMembers : visibleMembers.slice(0, 2);
   // Показываем кнопку "ещё" всегда, если есть участники (для просмотра полной информации)
   const mobileHasMoreMembers = sortedMembers.length > 0;
 
@@ -182,7 +189,12 @@ const Header: React.FC<IProps> = ({
         {roomId && members && members.length > 0 && (
           <div className="room-header-members flex gap-1 md:gap-4 items-center relative flex-shrink-0 min-w-0">
             {mobileVisibleMembers.map((member) => (
-              <div
+              <button
+                type="button"
+                disabled={!isTeacher && member.telegramId !== myTelegramId}
+                aria-label={member.telegramId === myTelegramId
+                  ? "Изменить моё имя в комнате"
+                  : displayName(member)}
                 key={member.telegramId}
                 className={`room-header-avatar border-2 p-[2px] md:p-[3px] rounded-full cursor-pointer transition-all duration-200 hover:scale-105 flex-shrink-0 ${
                   member?.userColor && `border-[${member?.userColor}]`
@@ -194,7 +206,7 @@ const Header: React.FC<IProps> = ({
                 title={
                   member.telegramId === myTelegramId
                     ? "Нажмите чтобы изменить имя"
-                    : `Участник: ${member.username || member.telegramId} ${
+                    : `Участник: ${displayName(member)} ${
                         member.online ? "(онлайн)" : "(оффлайн)"
                       }`
                 }
@@ -204,11 +216,9 @@ const Header: React.FC<IProps> = ({
                     !member.online && "opacity-50"
                   }`}
                 >
-                  {member.username
-                    ? member.username.slice(0, 2).toUpperCase()
-                    : member.telegramId.slice(0, 2)}
+                  <RoomAvatar member={member} roomId={roomId} />
                 </span>
-              </div>
+              </button>
             ))}
 
             {(mobileHasMoreMembers || onShowRoomPlace) && (
@@ -294,7 +304,7 @@ const Header: React.FC<IProps> = ({
                     </div>
                   </div>
 
-                  <div className="max-h-60 overflow-y-auto space-y-2 w-full">
+                  <div className="max-h-[min(20rem,50vh)] overflow-y-auto space-y-2 w-full">
                     {sortedMembers.map((member) => (
                       <div
                         key={member.telegramId}
@@ -317,9 +327,7 @@ const Header: React.FC<IProps> = ({
                               !member.online && "opacity-70"
                             }`}
                           >
-                            {member.username
-                              ? member.username.slice(0, 2).toUpperCase()
-                              : member.telegramId.slice(0, 2)}
+                            <RoomAvatar member={member} roomId={roomId} />
                           </span>
                         </div>
 
@@ -332,7 +340,7 @@ const Header: React.FC<IProps> = ({
                                   : "text-ide-text-secondary"
                               }`}
                             >
-                              {member.username ||
+                              {member.username || suggestedName(member) ||
                                 `User ${member.telegramId.slice(-4)}`}
                             </span>
 
@@ -343,6 +351,12 @@ const Header: React.FC<IProps> = ({
                             )}
                           </div>
 
+                          {member.profile && (
+                            <div className="text-xs text-ide-text-secondary break-words">
+                              {member.profile.first_name && <div>Имя: {member.profile.first_name}</div>}
+                              {member.profile.last_name && <div>Фамилия: {member.profile.last_name}</div>}
+                            </div>
+                          )}
                           <div className="flex items-center gap-2 mt-0.5">
                             <div
                               className={`w-2 h-2 rounded-full ${
@@ -384,6 +398,7 @@ const Header: React.FC<IProps> = ({
         onOpenChange={onOpenChange}
         onSendForm={handleEditSubmit}
         currentUsername={editingMember?.username || ""}
+        suggestedName={editingMember?.isYourself && self ? suggestedName(self) : undefined}
         rememberName={editingMember?.telegramId === myTelegramId}
       />
     </>

@@ -65,6 +65,8 @@ function getLocalTaskPreview(taskId: string): Task | null {
 }
 
 let platformAccessToken = "";
+let restoredFromCookie = false;
+let lastProfileSocket = "";
 let platformSessionPromise: Promise<string> | null = null;
 let launchBrowserNonce = "";
 let launchCodeFingerprint = "";
@@ -115,8 +117,8 @@ export function clearPlatformAccessSession(): void {
 	platformSessionPromise = null;
 }
 
-async function restorePlatformSession(bootstrapTimeoutMs = API_REQUEST_TIMEOUT_MS): Promise<string> {
-	if (platformAccessToken) return platformAccessToken;
+async function restorePlatformSession(bootstrapTimeoutMs = API_REQUEST_TIMEOUT_MS, recheck = false): Promise<string> {
+	if (platformAccessToken && !recheck) return platformAccessToken;
 	if (platformSessionPromise) return platformSessionPromise;
 	platformSessionPromise = (async () => {
 		const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -153,9 +155,13 @@ async function restorePlatformSession(bootstrapTimeoutMs = API_REQUEST_TIMEOUT_M
 			},
 			bootstrapTimeoutMs,
 		);
-		if (!response.ok) return "";
+		if (!response.ok) {
+			if (recheck && response.status === 401) platformAccessToken = "";
+			return "";
+		}
 		const payload = await response.json();
 		platformAccessToken = String(payload?.access_token || "").trim();
+		restoredFromCookie = !launchCode && !incoming;
 		if (platformAccessToken && (launchCode || incoming)) {
 			clearIncomingCredential();
 		}
@@ -182,7 +188,36 @@ export async function openDirectTaskSession(clientId: string): Promise<"ready" |
 		throw new Error("Session unavailable");
 	}
 	platformAccessToken = payload.access_token.trim();
+	restoredFromCookie = true;
 	return "ready";
+}
+
+// The room service binds the verified platform profile to this live socket.
+// Never send platform credentials over Socket.IO or to a configurable WS host.
+export async function syncRoomProfile(
+	roomId: string, roomToken: string, socketId: string, recheck = false,
+) {
+	if (LOCAL_PREVIEW || location.origin !== "https://ide.innoprog.ru" ||
+		roomId === "." || roomId === ".." ||
+		window.self !== window.top || window.Telegram?.WebApp?.initData) return;
+	const fragment = new URLSearchParams(location.hash.slice(1));
+	if (["launch_code", "platform_auth", "auth"].some(key => fragment.has(key))) return;
+	try {
+		const token = await restorePlatformSession(2000, recheck);
+		if (token && !restoredFromCookie) return;
+		if (!token && (!recheck || lastProfileSocket !== socketId)) return;
+		lastProfileSocket = token ? socketId : "";
+		const headers: Record<string, string> = { "X-Room-Token": roomToken, "Content-Type": "application/json" };
+		if (token) headers.Authorization = `Bearer ${token}`;
+		const response = await fetchWithTimeout(`/api/room/${encodeURIComponent(roomId)}/profile`, {
+			method: "POST", headers,
+			body: JSON.stringify(token ? { socketId } : { socketId, clear: true }),
+			credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+		}, 5000);
+		if (response.status === 401 && token === platformAccessToken) platformAccessToken = "";
+	} catch {
+		// Profile availability must never gate room entry.
+	}
 }
 
 export async function recordStandaloneIdeVisit(): Promise<void> {
