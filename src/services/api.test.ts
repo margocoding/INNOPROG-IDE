@@ -103,6 +103,22 @@ describe("IDE API", () => {
     expect(mockedAxios.__post).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps the session renewed by the task when execution returns a late 401", async () => {
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "expired" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "fresh" }) });
+    mockedAxios.get.mockRejectedValueOnce({ response: { status: 401 } })
+      .mockResolvedValueOnce({ data: { id: 7 } });
+    mockedAxios.__post.mockImplementationOnce(async () => {
+      await api.getTask("7", "42");
+      throw { response: { status: 401 } };
+    }).mockResolvedValueOnce({ data: { result: true } });
+
+    await api.runCode({} as any, "py");
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(mockedAxios.__post.mock.calls[1][2].headers["X-Platform-Auth"]).toBe("fresh");
+  });
+
   it("does not silently downgrade an expired educational session when refresh fails", async () => {
     mockedAxios.__post.mockRejectedValueOnce({ response: { status: 401 } });
     global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "expired" }) })

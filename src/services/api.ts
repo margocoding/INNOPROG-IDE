@@ -234,11 +234,12 @@ async function executionHeaders(): Promise<Record<string, string>> {
 }
 
 async function withExecutionRetry<T>(request: (headers: Record<string, string>) => Promise<T>): Promise<T> {
+	const headers = await executionHeaders();
 	try {
-		return await request(await executionHeaders());
+		return await request(headers);
 	} catch (error) {
 		if (!isUnauthorizedResponse(error) || new URLSearchParams(window.location.search).get("roomId")) throw error;
-		clearPlatformAccessSession();
+		invalidateRejectedToken(headers);
 		const refreshed = await executionHeaders();
 		if (!refreshed["X-Platform-Auth"] && !refreshed["X-Telegram-Init-Data"]) throw error;
 		return request(refreshed);
@@ -249,7 +250,7 @@ function isUnauthorizedResponse(value: any): boolean {
 	return Number(value?.status ?? value?.response?.status) === 401;
 }
 
-function invalidateRejectedTaskToken(headers: Record<string, string>): void {
+function invalidateRejectedToken(headers: Record<string, string>): void {
 	if (headers.Authorization === `Bearer ${platformAccessToken}`) {
 		platformAccessToken = "";
 	}
@@ -259,15 +260,20 @@ async function withProtectedTaskRetry<T>(
 	request: (headers: Record<string, string>) => Promise<T>,
 ): Promise<T> {
 	const headers = await protectedTaskHeaders();
+	let failure: unknown;
 	try {
 		const response = await request(headers);
 		if (!isUnauthorizedResponse(response)) return response;
+		failure = response;
 	} catch (error) {
 		if (!isUnauthorizedResponse(error)) throw error;
+		failure = error;
 	}
 
-	invalidateRejectedTaskToken(headers);
-	return request(await protectedTaskHeaders());
+	invalidateRejectedToken(headers);
+	const refreshed = await protectedTaskHeaders();
+	if (!refreshed.Authorization && !refreshed["X-Telegram-Init-Data"]) throw failure;
+	return request(refreshed);
 }
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = API_REQUEST_TIMEOUT_MS) {
@@ -292,28 +298,15 @@ export const api = {
 		}
 
 		const params = { client_id: clientId, ...(teacherTests ? { teacher_tests: "1" } : {}) };
-		const taskHeaders = await protectedTaskHeaders();
-		try {
-			const response = await axios.get(`${PLATFORM_API_URL}/task/${taskId}`, {
-				timeout: API_REQUEST_TIMEOUT_MS,
-				params,
-				headers: taskHeaders,
-				withCredentials: true,
-			});
-			return response.data;
-		} catch (error: any) {
-			if (error?.response?.status !== 401) throw error;
-			invalidateRejectedTaskToken(taskHeaders);
-			const headers = await protectedTaskHeaders();
-			if (!headers.Authorization && !headers["X-Telegram-Init-Data"]) throw error;
-			const response = await axios.get(`${PLATFORM_API_URL}/task/${taskId}`, {
+		const response = await withProtectedTaskRetry(headers =>
+			axios.get<Task>(`${PLATFORM_API_URL}/task/${taskId}`, {
 				timeout: API_REQUEST_TIMEOUT_MS,
 				params,
 				headers,
 				withCredentials: true,
-			});
-			return response.data;
-		}
+			}),
+		);
+		return response.data;
 	},
 
 	async checkCode(

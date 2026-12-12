@@ -698,7 +698,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       }
     };
 
-    loadTask();
+    // A discarded StrictMode mount must not consume the cabinet prefetch.
+    queueMicrotask(() => { if (active) void loadTask(); });
 
     return () => {
       active = false;
@@ -714,12 +715,16 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   useEffect(() => {
     if (roomId || !taskId || !answer_id) return;
 
-    const request = getInitialCode(answer_id, userId, Number(taskId));
+    let active = true;
+    const request = Promise.resolve().then(() => {
+      if (!active) return;
+      return getInitialCode(answer_id, userId, Number(taskId));
+    });
     // The request can fail before task metadata arrives. The code loader
     // handles that failure once it is ready to consume the result.
     void request.catch(() => {});
     savedCodeRequest.current = request;
-    return () => { savedCodeRequest.current = null; };
+    return () => { active = false; savedCodeRequest.current = null; };
   }, [answer_id, roomId, taskId, userId]);
 
   // Загрузка кода с приоритетами
@@ -754,6 +759,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           setInitialCodeLoadFailed(false);
           const data = await (savedCodeRequest.current ??
             api.getSubmitCode(answer_id, userId, Number(taskId)));
+          if (!active) return;
           if (
             !data ||
             (data.status && data.status !== "success") ||

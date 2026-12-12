@@ -238,6 +238,9 @@ export default function LessonPicker({ room, active, select }: {
   const [moduleId, setModuleId] = useState('');
   const [catalog, setCatalog] = useState<CatalogTask[]>([]);
   const [personal, setPersonal] = useState<PersonalTask[]>([]);
+  const completedCatalog = React.useRef<{ moduleId: string; tasks: CatalogTask[] } | null>(null);
+  const personalLoaded = React.useRef(false);
+  const [personalLoading, setPersonalLoading] = useState(false);
   const personalMutationVersion = React.useRef(0);
   const [taskId, setTaskId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -267,19 +270,44 @@ export default function LessonPicker({ room, active, select }: {
   const [after, setAfter] = useState('');
 
   useEffect(() => {
+    completedCatalog.current = null;
+    personalLoaded.current = false;
+    setCatalog([]);
+    setPersonal([]);
+    setModules([]);
     if (!open) return;
     const controller = new AbortController();
-    const report = (reason: Error) => { if (!controller.signal.aborted) setError(reason.message); };
-    roomRequest<LessonModule[]>(room, 'modules', controller.signal).then(setModules).catch(report);
-    const libraryVersion = personalMutationVersion.current;
-    roomRequest<PersonalTask[]>(room, 'personal', controller.signal).then(items => {
-      if (!controller.signal.aborted && libraryVersion === personalMutationVersion.current) setPersonal(items);
-    }).catch(report);
+    roomRequest<LessonModule[]>(room, 'modules', controller.signal)
+      .then(items => { if (!controller.signal.aborted) setModules(items); })
+      .catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
     return () => controller.abort();
   }, [open, room]);
 
+  // The dialog header also offers edit/delete actions for the current personal task.
+  const needsPersonal = tab === 'personal' || Boolean(active?.key.startsWith('personal:'));
+  useEffect(() => {
+    if (!open || !needsPersonal || personalLoaded.current) return;
+    const controller = new AbortController();
+    const libraryVersion = personalMutationVersion.current;
+    setPersonalLoading(true);
+    roomRequest<PersonalTask[]>(room, 'personal', controller.signal)
+      .then(items => {
+        if (controller.signal.aborted || libraryVersion !== personalMutationVersion.current) return;
+        personalLoaded.current = true;
+        setPersonal(items);
+      })
+      .catch(reason => { if (!controller.signal.aborted) setError(reason.message); })
+      .finally(() => { if (!controller.signal.aborted) setPersonalLoading(false); });
+    return () => controller.abort();
+  }, [open, room, needsPersonal]);
+
   useEffect(() => {
     if (!open || tab !== 'platform' || !moduleId) return;
+    if (completedCatalog.current?.moduleId === moduleId) {
+      setCatalog(completedCatalog.current.tasks);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     const load = async () => {
@@ -291,8 +319,12 @@ export default function LessonPicker({ room, active, select }: {
         );
         if (controller.signal.aborted) return;
         for (const task of result.items) tasks.set(task.id, task);
-        setCatalog([...tasks.values()]);
-        if (!result.hasMore) return;
+        const items = [...tasks.values()];
+        setCatalog(items);
+        if (!result.hasMore) {
+          completedCatalog.current = { moduleId, tasks: items };
+          return;
+        }
       }
     };
     load()
@@ -473,7 +505,7 @@ export default function LessonPicker({ room, active, select }: {
             <Tab key="platform" title="С платформы" />
             <Tab key="personal" title="Мои задачи" />
           </Tabs>
-            {tab === 'personal' && <Button size="sm" radius="sm" className="lesson-add" aria-label="Добавить задачу" title="Добавить задачу" variant="solid" color="secondary" onPress={() => { setPersonalSearch(undefined); setCreating(true); setError(''); }} startContent={
+            {tab === 'personal' && <Button size="sm" radius="sm" className="lesson-add" isDisabled={personalLoading} aria-label="Добавить задачу" title="Добавить задачу" variant="solid" color="secondary" onPress={() => { setPersonalSearch(undefined); setCreating(true); setError(''); }} startContent={
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
             }><span>Добавить задачу</span></Button>}
           </div>}
@@ -552,7 +584,7 @@ export default function LessonPicker({ room, active, select }: {
               </div>
             </div>
           </div> : <>
-            {tab === 'personal' && !personal.length ? <p>Личных задач пока нет</p> :
+            {tab === 'personal' && !personal.length ? <p>{personalLoading ? 'Загрузка…' : 'Личных задач пока нет'}</p> :
               <SearchSelect label="Модуль" choices={pickerModules} value={pickerModuleId} select={chooseModule} />}
             {pickerModuleId && (tab === 'personal' ?
               <PersonalTaskSelect key={pickerModuleId} choices={taskChoices} value={taskId} select={setTaskId}

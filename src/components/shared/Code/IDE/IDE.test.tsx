@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EventEmitter } from "events";
 import { TextEncoder } from "node:util";
@@ -629,8 +630,10 @@ describe("IDE", () => {
     (api.getTask as jest.Mock).mockReturnValue(taskPromise);
     (api.getSubmitCode as jest.Mock).mockReturnValue(codePromise);
 
-    render(<IDE telegramId="123" />);
-    expect(api.getSubmitCode).toHaveBeenCalledWith("a", 123, 7);
+    render(<StrictMode><IDE telegramId="123" /></StrictMode>);
+    await waitFor(() => expect(api.getSubmitCode).toHaveBeenCalledWith("a", 123, 7));
+    expect(api.getSubmitCode).toHaveBeenCalledTimes(1);
+    expect(api.getTask).toHaveBeenCalledTimes(1);
     expect(mockPostToParent).not.toHaveBeenCalled();
 
     await act(async () => {
