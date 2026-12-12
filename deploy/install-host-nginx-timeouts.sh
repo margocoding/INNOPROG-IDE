@@ -19,6 +19,12 @@ if ! sudo python3 "$SCRIPT_DIR/patch_nginx_proxy_timeout.py" \
   rm -f -- "$BACKUP"
   exit 1
 fi
+if ! sudo python3 "$SCRIPT_DIR/patch_nginx_proxy_timeout.py" \
+  --path "$TARGET" --server-name ide.innoprog.ru --location /bot-api/ --timeout 450s --fastapi-checks; then
+  restore
+  rm -f -- "$BACKUP"
+  exit 1
+fi
 if ! sudo nginx -t || ! sudo systemctl reload nginx; then
   echo "nginx validation/reload failed; restoring previous config" >&2
   restore

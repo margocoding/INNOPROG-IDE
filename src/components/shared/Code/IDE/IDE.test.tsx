@@ -155,10 +155,12 @@ jest.mock("../../Footer/Footer", () => ({
     setActiveTab,
     isRunning,
     blockedReason,
+    submitOnly,
     onPrimaryAction,
     runModeSelector,
   }: any) => (
     <footer
+      data-submit-only={String(Boolean(submitOnly))}
       data-compact-embedded={String(Boolean(compactEmbedded))}
       data-desktop-task-mode={String(Boolean(desktopTaskMode))
       }
@@ -476,6 +478,31 @@ describe("IDE", () => {
     expect(screen.queryByText("Изменения синхронизированы")).toBeNull();
     expect(screen.queryByText("Не удалось сохранить изменения на устройстве — не закрывайте страницу")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it.each([false, true])("submits embedded Java from the editable starter without a public example (multiple tests: %s)", async (hasMultipleTests) => {
+    Object.defineProperty(window, "self", { configurable: true, value: {} });
+    window.history.replaceState({}, "", "/?client_id=123&task_id=330006&lang=java&platforma=app");
+    (api.getTask as jest.Mock).mockResolvedValue({
+      id: 330006,
+      title: "Point",
+      editable_starter_code: "class Point {}",
+      has_multiple_tests: hasMultipleTests,
+      has_public_example: false,
+      answers: [],
+    });
+    (api.getSubmitCode as jest.Mock).mockResolvedValue({ code: "", has_saved_code: false });
+
+    render(<IDE telegramId="123" />);
+
+    await waitFor(() => expect(screen.getByTestId("editable-code")).toHaveTextContent("class Point {}"));
+    expect(screen.getByRole("contentinfo")).toHaveAttribute("data-submit-only", "true");
+    fireEvent.click(screen.getByText("change-code"));
+    expect(screen.getByTestId("editable-code")).toHaveTextContent("changed");
+    fireEvent.click(screen.getByText("primary"));
+
+    expect(mockOnSendCheck).toHaveBeenCalledTimes(1);
+    expect(mockHandleRunCode).not.toHaveBeenCalled();
   });
 
   it("loads a task and previously submitted code", async () => {

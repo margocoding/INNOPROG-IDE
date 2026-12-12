@@ -104,6 +104,23 @@ server {
     proxy_send_timeout 250s;
   }
 
+  # Extended project checks must match before the generic numeric task route.
+  location ~ ^/bot-api/task/(300273|300282|300315|300357)/check-answer/?$ {
+    proxy_buffering off;
+    add_header X-Accel-Buffering "no" always;
+    add_header Referrer-Policy "no-referrer" always;
+    rewrite ^/bot-api/(.*)$ /$1 break;
+    proxy_pass ${BOT_API_PROXY_URL};
+    proxy_http_version 1.1;
+    proxy_set_header Host ${BOT_API_PROXY_HOST};
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-ID $ide_request_id;
+    proxy_read_timeout 440s;
+    proxy_send_timeout 440s;
+  }
+
   # Full task verification includes all tests and progress persistence.
   # Keep this on Bot API, with the same budget as the code execution routes.
   location ~ ^/bot-api/task/[0-9]+/check-answer/?$ {

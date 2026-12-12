@@ -1,7 +1,11 @@
 import { lazy, Suspense, type ComponentProps } from 'react';
 
 const LessonMarkdown = lazy(() =>
-  import('./LessonMarkdown').then(module => ({ default: module.LessonMarkdown })),
+  import('./LessonMarkdown').then(
+    module => ({ default: module.LessonMarkdown }),
+    () => ({ default: ({ source }: { source: string; language?: string }) =>
+      <div className="whitespace-pre-wrap break-words">{source}</div> }),
+  ),
 );
 
 export function LazyLessonMarkdown(props: ComponentProps<typeof LessonMarkdown>) {

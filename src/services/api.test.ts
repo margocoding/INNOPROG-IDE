@@ -449,3 +449,13 @@ it('streams task progress while preserving the verdict and completion proof', as
   const result = await api.checkTaskAnswer(10019, { client_id: '1', answer_id: '1', program: 'print(1)' }, progress);
   expect(result.completion_token).toBe('proof');
 });
+
+it('keeps the request open for an extended FastAPI project check', async () => {
+  mockedAxios.__post.mockResolvedValueOnce({ status: 200, data: { result: true } });
+  await api.checkTaskAnswer(300282, { client_id: '1', answer_id: '1', program: 'project URL' });
+  expect(mockedAxios.__post).toHaveBeenLastCalledWith(
+    '/task/300282/check-answer',
+    expect.anything(),
+    expect.objectContaining({ timeout: 450000 }),
+  );
+});

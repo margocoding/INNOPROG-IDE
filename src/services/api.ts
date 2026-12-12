@@ -21,6 +21,8 @@ const API_REQUEST_TIMEOUT_MS = 15000;
 // Leave time for the server to return its structured timeout response.
 const CODE_EXECUTION_TIMEOUT_MS = 260000;
 const TASK_CHECK_TIMEOUT_MS = CODE_EXECUTION_TIMEOUT_MS;
+const FASTAPI_PROJECT_CHECK_TASK_IDS = new Set([300273, 300282, 300315, 300357]);
+const FASTAPI_PROJECT_CHECK_TIMEOUT_MS = 450000;
 const BASE_API = axios.create({
 	baseURL: API_URL,
 	timeout: API_REQUEST_TIMEOUT_MS,
@@ -386,7 +388,9 @@ export const api = {
 				`/task/${taskId}/check-answer${onProgress ? '?progress=1' : ''}`,
 				data,
 				{
-					timeout: TASK_CHECK_TIMEOUT_MS,
+					timeout: FASTAPI_PROJECT_CHECK_TASK_IDS.has(taskId)
+						? FASTAPI_PROJECT_CHECK_TIMEOUT_MS
+						: TASK_CHECK_TIMEOUT_MS,
 					...(decoder ? {
 						responseType: 'text' as const,
 						onDownloadProgress: (event: any) => {

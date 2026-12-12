@@ -76,6 +76,14 @@ assert.match(
 
 const taskLocation = nginx.indexOf("location ~ ^/bot-api/task/[0-9]+/check-answer/?$ {");
 assert.ok(taskLocation >= 0 && taskLocation < genericLocation, "full task checks need a dedicated Bot API timeout");
+const projectLocation = nginx.indexOf("location ~ ^/bot-api/task/(300273|300282|300315|300357)/check-answer/?$ {");
+assert.ok(projectLocation >= 0 && projectLocation < taskLocation);
+const projectBlock = nginx.slice(projectLocation, taskLocation);
+assert.match(projectBlock, /proxy_read_timeout 440s;/);
+assert.match(projectBlock, /proxy_send_timeout 440s;/);
+assert.match(projectBlock, /proxy_pass \$\{BOT_API_PROXY_URL\};/);
+assert.match(projectBlock, /proxy_buffering off;/);
+assert.match(hostInstaller, /--timeout 450s --fastapi-checks/);
 const taskBlock = nginx.slice(taskLocation, genericLocation);
 assert.match(taskBlock, /proxy_pass \$\{BOT_API_PROXY_URL\};/);
 assert.match(taskBlock, /proxy_set_header Host \$\{BOT_API_PROXY_HOST\};/);

@@ -10,6 +10,9 @@ import re
 import tempfile
 
 
+FASTAPI_LOCATION = '~ ^/bot-api/task/(300273|300282|300315|300357)/check-answer/?$'
+
+
 def _block_end(text: str, opening_brace: int) -> int:
     depth = 0
     for index in range(opening_brace, len(text)):
@@ -30,6 +33,7 @@ def patch_config(
     timeout: str,
     server_marker: str = "listen 443 ssl",
     websocket: bool = False,
+    fastapi_checks: bool = False,
 ) -> str:
     candidates: list[tuple[int, int, re.Match[str]]] = []
     server_name_pattern = re.compile(
@@ -82,7 +86,20 @@ def patch_config(
                        f'{indent}proxy_set_header Connection $connection_upgrade;\n'
                        f'{indent}proxy_buffering off;\n')
     block = block[:opening_line_end] + directives + block[opening_line_end:]
-    patched_server = server[:location_match.start()] + block + server[location_end:]
+    if fastapi_checks:
+        if location != '/bot-api/' or re.search(r'(?m)^\s*location\s+\^~\s+/bot-api/', server):
+            raise ValueError('Expected an ordinary /bot-api/ prefix location')
+        block = block.replace('location /bot-api/', f'location {FASTAPI_LOCATION}', 1)
+        matches = list(re.finditer(rf'(?m)^\s*location[ 	]+{re.escape(FASTAPI_LOCATION)}[ 	]*\{{', server))
+        if matches:
+            match, *duplicates = matches
+            end = _block_end(server, server.index('{', match.start(), match.end()))
+            if duplicates or match.start() > location_match.start() or server[match.start():end].strip() != block.strip():
+                raise ValueError('Existing FastAPI location differs or is misplaced')
+            return text
+        patched_server = server[:location_match.start()] + block + '\n\n' + server[location_match.start():]
+    else:
+        patched_server = server[:location_match.start()] + block + server[location_end:]
     return text[:server_open + 1] + patched_server + text[server_end - 1:]
 
 
@@ -108,6 +125,7 @@ def patch_file(
     timeout: str,
     server_marker: str = "listen 443 ssl",
     websocket: bool = False,
+    fastapi_checks: bool = False,
 ) -> bool:
     resolved = path.resolve(strict=True)
     original = resolved.read_text(encoding="utf-8")
@@ -118,6 +136,7 @@ def patch_file(
         timeout=timeout,
         server_marker=server_marker,
         websocket=websocket,
+        fastapi_checks=fastapi_checks,
     )
     if patched == original:
         return False
@@ -132,6 +151,7 @@ def main() -> None:
     parser.add_argument("--location", required=True)
     parser.add_argument("--timeout", default="130s")
     parser.add_argument("--websocket", action="store_true")
+    parser.add_argument("--fastapi-checks", action="store_true")
     parser.add_argument("--server-marker", default="listen 443 ssl")
     args = parser.parse_args()
     changed = patch_file(
@@ -141,6 +161,7 @@ def main() -> None:
         timeout=args.timeout,
         server_marker=args.server_marker,
         websocket=args.websocket,
+        fastapi_checks=args.fastapi_checks,
     )
     if changed:
         print("nginx timeout block patched")

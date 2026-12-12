@@ -1,5 +1,5 @@
 import unittest
-from patch_nginx_proxy_timeout import patch_config
+from patch_nginx_proxy_timeout import FASTAPI_LOCATION, patch_config
 
 CONFIG = '''server {
     listen 443 ssl;
@@ -38,6 +38,16 @@ class PatchTests(unittest.TestCase):
     def test_ordinary_timeout_patch_does_not_enable_websocket(self):
         patched=patch_config(CONFIG,server_name='ide.innoprog.ru',location='/bot-api/',timeout='250s')
         self.assertNotIn('Upgrade',patched)
+    def test_fastapi_uses_a_separate_location(self):
+        options = dict(server_name='ide.innoprog.ru', location='/bot-api/', timeout='450s', fastapi_checks=True)
+        result = patch_config(CONFIG, **options)
+        self.assertEqual(patch_config(result, **options), result)
+        self.assertLess(result.index(FASTAPI_LOCATION), result.index('location /bot-api/'))
+        self.assertIn('proxy_read_timeout 450s;', result)
+        self.assertIn('proxy_read_timeout 120s;', result)
+        with self.assertRaises(ValueError):
+            patch_config(result.replace('proxy_read_timeout 450s;', 'proxy_read_timeout 1s;'), **options)
+
     def test_wrong_target_fails_closed(self):
         with self.assertRaises(ValueError):patch_config(CONFIG,server_name='missing.test',location='/bot-api/',timeout='250s',websocket=True)
 if __name__=='__main__':unittest.main()

@@ -298,6 +298,9 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     }
   }, [platform, platforma]);
 
+  const submitOnly = isConfigurationMode || (isEmbeddedApp && !roomId && language === Language.JAVA &&
+    task?.has_public_example === false && !task.answers?.length);
+
   // Keep rejected solutions visible without trapping focus in the IDE iframe.
   const showEmbeddedRejection = isEmbeddedApp && isOpen && submitResult === "error";
   const parentOrigin = resolveParentOrigin();
@@ -516,7 +519,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         await consoleExecution.start(code, language, shared.enabled ? 'shared' : 'local');
         return;
       }
-      if (isHtmlMode || isConfigurationMode) {
+      if (isHtmlMode || submitOnly) {
         if (taskId) await onSendCheck();
         return;
       }
@@ -536,7 +539,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     lesson?.revision, webSocketData?.codeSyncState,
     initialCodeReady,
     initialCodeLoadFailed,
-    isConfigurationMode,
+    submitOnly,
     isHtmlMode,
     isOpen,
     isRunning,
@@ -1343,7 +1346,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           setStatus={setStatus}
           desktopTaskMode={desktopTaskMode}
           compactEmbedded={isEmbeddedApp && !hostExpanded}
-          submitOnly={isConfigurationMode}
+          submitOnly={submitOnly}
           taskGradingMode={isEmbeddedApp && taskId && !roomId ? embeddedTaskGrading : undefined}
           onPrimaryAction={runPrimaryAction}
         />
