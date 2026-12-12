@@ -229,20 +229,49 @@
   outline-offset: 2px;
 }
 
-.ide-task-light.bg-ide-background {
+/* HeroUI mounts dialogs and popovers directly under body. */
+body.light {
   color-scheme: light;
-  background-color: #f4f1f8;
-  color: #252136;
+  color: var(--ide-text);
+  --ide-border: #e4dfec;
+  --ide-outline: #d5ccdf;
+  --ide-surface: #fff;
+  --ide-muted-surface: #f7f5fb;
+  --ide-hover: #eee8fa;
+  --ide-text: #252136;
+  --ide-muted: #625a76;
+  --ide-danger: #a52542;
+  --ide-danger-surface: #fcebee;
+  --ide-success: #11643d;
+  --ide-shadow: rgb(37 33 54 / 16%);
 }
 
+body.light .bg-ide-background,
 .ide-task-light main { background-color: #f4f1f8; }
-.ide-task-light .bg-ide-secondary,
-.ide-task-light .ide-sql-table th { background-color: #f7f5fb; }
-.ide-task-light .bg-ide-editor { background-color: #fff; }
-.ide-task-light .border-ide-border,
-.ide-task-light .ide-sql-table :is(th, td) { border-color: #e4dfec; }
-.ide-task-light .text-ide-text-primary { color: #252136; }
-.ide-task-light .text-ide-text-secondary { color: #625a76; }
+body.light .bg-ide-secondary,
+.ide-task-light .ide-sql-table th { background-color: var(--ide-muted-surface); }
+body.light .bg-ide-editor { background-color: var(--ide-surface); }
+body.light .border-ide-border,
+.ide-task-light .ide-sql-table :is(th, td) { border-color: var(--ide-border); }
+body.light .text-ide-text-primary { color: var(--ide-text); }
+body.light .text-ide-text-secondary { color: var(--ide-muted); }
+body.light .hover\:bg-ide-editor:hover { background-color: var(--ide-hover); }
+body.light .hover\:text-ide-text-primary:hover { color: var(--ide-text); }
+body.light .text-ide-button-primary { color: var(--ide-success); }
+body.light .room-members-panel { background: var(--ide-surface); }
+body.light :is(.room-avatar-face, .room-members-icon) {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+body.light .room-members-icon img { filter: brightness(.35); }
+body.light .room-members-icon:hover { background: var(--ide-outline); }
+body.light .room-settings-trigger {
+  background: var(--ide-surface);
+  border: 1px solid var(--ide-outline);
+  color: var(--ide-text);
+}
+body.light .room-settings-trigger:is(:hover, [aria-expanded="true"]) { background: var(--ide-hover); }
+
 .ide-task-light .code-theme-button,
 .ide-task-light .code-file-action-button,
 .ide-task-light .code-language-select {
@@ -270,7 +299,16 @@
   outline: 2px solid #7952cf;
 }
 
-.ide-task-light .task-description-panel .prose {
+body.light .prose {
+  --tw-prose-quotes: var(--ide-text);
+  --tw-prose-kbd: var(--ide-text);
+  --tw-prose-captions: var(--ide-muted);
+  --tw-prose-counters: var(--ide-muted);
+  --tw-prose-bullets: var(--ide-muted);
+  --tw-prose-pre-code: var(--ide-text);
+  --tw-prose-pre-bg: var(--ide-muted-surface);
+  --tw-prose-th-borders: var(--ide-outline);
+  --tw-prose-td-borders: var(--ide-border);
   --tw-prose-body: #322941;
   --tw-prose-headings: #252136;
   --tw-prose-bold: #252136;
@@ -285,10 +323,10 @@
   border-color: #e4dfec;
 }
 
-.ide-task-light .task-description-content pre.task-description-code-block .token { color: #514465; }
-.ide-task-light .task-description-content pre.task-description-code-block .token.keyword { color: #66369c; }
-.ide-task-light .task-description-content pre.task-description-code-block .token.string { color: #27613e; }
-.ide-task-light .task-description-content pre.task-description-code-block .token.number { color: #9c4819; }
+body.light :is(.description-syntax, .task-description-code-block) .token { color: #514465; }
+body.light :is(.description-syntax, .task-description-code-block) .token.keyword { color: #66369c; }
+body.light :is(.description-syntax, .task-description-code-block) .token.string { color: #27613e; }
+body.light :is(.description-syntax, .task-description-code-block) .token.number { color: #9c4819; }
 
 .ide-task-light .code-language-select [data-slot="trigger"] {
   border-color: #d5ccdf;
@@ -351,7 +389,7 @@
   padding: 7px 12px;
   border-radius: 6px;
   background: #9c78ff;
-  color: #211834;
+  color: #fff;
   font-size: .875rem;
   font-weight: 600;
 }

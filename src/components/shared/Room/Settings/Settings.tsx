@@ -48,7 +48,7 @@ const Settings: React.FC<IProps> = ({
 
     return <Popover isOpen={showPermissionsCard} onOpenChange={setShowPermissionsCard}>
         <PopoverTrigger>
-            <Button size="lg" aria-label="Настройки" className="h-8 min-w-8 gap-1.5 whitespace-nowrap px-2 text-sm md:min-w-0 md:h-12 md:gap-3 md:px-4 md:text-base">
+            <Button size="lg" aria-label="Настройки" className="room-settings-trigger h-8 min-w-8 gap-1.5 whitespace-nowrap px-2 text-sm md:min-w-0 md:h-12 md:gap-3 md:px-4 md:text-base">
                 <span aria-hidden="true" className="text-[13px] leading-none md:text-lg">⚙️</span>
                 <span className="room-settings-label hidden md:inline">Настройки</span>
 

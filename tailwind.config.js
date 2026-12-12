@@ -43,7 +43,10 @@ module.exports = {
   plugins: [
     require('@tailwindcss/typography'),
     heroui({
-      defaultTheme: "dark"
+      defaultTheme: "dark",
+      themes: {
+        light: { colors: { secondary: { DEFAULT: "#9c78ff", foreground: "#ffffff" } } },
+      },
     })
   ],
   

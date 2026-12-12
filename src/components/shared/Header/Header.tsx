@@ -211,7 +211,7 @@ const Header: React.FC<IProps> = ({
                 title={memberAction(member)}
               >
                 <span
-                  className={`bg-[#444] h-8 w-8 md:h-12 md:w-12 flex items-center justify-center rounded-full text-white text-xs md:text-sm font-medium transition-opacity duration-200 ${
+                  className={`room-avatar-face bg-[#444] h-8 w-8 md:h-12 md:w-12 flex items-center justify-center rounded-full text-white text-xs md:text-sm font-medium transition-opacity duration-200 ${
                     !member.online && "opacity-50"
                   }`}
                 >
@@ -235,7 +235,7 @@ const Header: React.FC<IProps> = ({
                         : `Все участники (${sortedMembers.length})`
                     }
                   >
-                    <span className="bg-gray-600 h-8 w-8 md:h-12 md:w-12 flex items-center justify-center rounded-full text-white text-xs md:text-sm font-medium hover:bg-gray-500 transition-colors duration-200">
+                    <span className="room-members-icon bg-gray-600 h-8 w-8 md:h-12 md:w-12 flex items-center justify-center rounded-full text-white text-xs md:text-sm font-medium hover:bg-gray-500 transition-colors duration-200">
                       <img
                         src="/icons/members.svg"
                         alt="members list"
@@ -245,7 +245,7 @@ const Header: React.FC<IProps> = ({
                   </button>
                 </PopoverTrigger>
 
-                <PopoverContent className={"p-3 bg-ide-background"}>
+                <PopoverContent className={"room-members-panel p-3 bg-ide-background"}>
                   <div className="mb-3 w-full flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-ide-text-primary mb-1">
@@ -322,7 +322,7 @@ const Header: React.FC<IProps> = ({
                           }}
                         >
                           <span
-                            className={`bg-[#444] h-8 w-8 flex items-center justify-center rounded-full text-white text-xs font-medium ${
+                            className={`room-avatar-face bg-[#444] h-8 w-8 flex items-center justify-center rounded-full text-white text-xs font-medium ${
                               !member.online && "opacity-70"
                             }`}
                           >

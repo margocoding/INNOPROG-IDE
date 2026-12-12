@@ -228,7 +228,8 @@ async function roomRequest<T>(room: string, path: string, signal?: AbortSignal, 
   return response.json();
 }
 
-export default function LessonPicker({ room, active, select }: {
+export default function LessonPicker({ room, active, select, lightTheme = false }: {
+  lightTheme?: boolean;
   room: string; active?: RoomLessonState;
   select: (selection: LessonSelection, expectedRevision?: number) => Promise<void>;
 }) {
@@ -578,8 +579,8 @@ export default function LessonPicker({ room, active, select }: {
               <div className="lesson-form-group" role="group" aria-label="Код в редакторе">
                 <div className="lesson-form-group-title">Код в редакторе <span>необязательно</span></div>
                 <div className="lesson-code-fields">
-                  <LessonCodeField label="Стартовый код" language={language} value={initialCode} onChange={setInitialCode} />
-                  <LessonCodeField label="Код после решения" language={language} value={after} onChange={setAfter} />
+                  <LessonCodeField lightTheme={lightTheme} label="Стартовый код" language={language} value={initialCode} onChange={setInitialCode} />
+                  <LessonCodeField lightTheme={lightTheme} label="Код после решения" language={language} value={after} onChange={setAfter} />
                 </div>
               </div>
             </div>

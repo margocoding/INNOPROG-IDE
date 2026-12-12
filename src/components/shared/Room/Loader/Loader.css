@@ -30,8 +30,8 @@
 }
 
 .room-loader-spinner {
-  border: 2px solid rgb(167 139 250 / 25%);
-  border-top-color: #a78bfa;
+  border: 2px solid rgb(156 120 255 / 25%);
+  border-top-color: #9c78ff;
   animation: room-loader-spin 800ms linear infinite;
 }
 
@@ -39,6 +39,10 @@
   border: 1px solid currentColor;
   font-weight: 600;
 }
+
+body.light .room-loader-overlay { background: rgb(244 241 248 / 72%); }
+body.light .room-loader-card { box-shadow: 0 16px 48px var(--ide-shadow); }
+body.light .room-loader-error { color: var(--ide-danger); }
 
 @keyframes room-loader-spin {
   to { transform: rotate(360deg); }

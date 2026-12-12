@@ -4,9 +4,11 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
 import { Language } from '../../../../types/task';
+import { lightEditorTheme } from '../../Code/CodeEditor/lightEditorTheme';
 import { editorLanguage } from '../../Code/CodeEditor/editorLanguage';
 
-export function LessonCodeField({ label, language, value, onChange }: {
+export function LessonCodeField({ label, language, value, onChange, lightTheme }: {
+  lightTheme: boolean;
   label: string;
   language: Language | '';
   value: string;
@@ -14,6 +16,7 @@ export function LessonCodeField({ label, language, value, onChange }: {
 }) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
+  const theme = useRef(new Compartment());
   const syntax = useRef(new Compartment());
   const initialValue = useRef(value);
 
@@ -23,7 +26,7 @@ export function LessonCodeField({ label, language, value, onChange }: {
       state: EditorState.create({
         doc: initialValue.current,
         extensions: [
-          oneDark, lineNumbers(), history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+          theme.current.of([]), lineNumbers(), history(), keymap.of([...defaultKeymap, ...historyKeymap]),
           syntax.current.of([]),
           EditorView.contentAttributes.of({ 'aria-label': label, 'aria-multiline': 'true', spellcheck: 'false' }),
           EditorView.updateListener.of(update => {
@@ -35,6 +38,10 @@ export function LessonCodeField({ label, language, value, onChange }: {
     editor.current = view;
     return () => { view.destroy(); editor.current = null; };
   }, [label, onChange]);
+
+  useEffect(() => {
+    editor.current?.dispatch({ effects: theme.current.reconfigure(lightTheme ? lightEditorTheme : oneDark) });
+  }, [lightTheme, label, onChange]);
 
   useEffect(() => {
     const view = editor.current;

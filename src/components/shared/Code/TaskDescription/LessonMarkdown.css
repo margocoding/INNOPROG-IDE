@@ -1,13 +1,13 @@
 .lesson-markdown code::before,
 .lesson-markdown code::after { content: none; }
 .lesson-markdown-copy-status:empty { display: none; }
-.lesson-markdown-copy-status { font-size: 0.8rem; color: #aab6cc; margin-top: 8px; }
+.lesson-markdown-copy-status { font-size: 0.8rem; color: var(--ide-muted, #aab6cc); margin-top: 8px; }
 
 .lesson-markdown-code {
   margin-block: 1em;
-  border: 1px solid #394152;
+  border: 1px solid var(--ide-border, #394152);
   border-radius: 8px;
-  background: #11151d;
+  background: var(--ide-surface, #11151d);
   overflow: hidden;
 }
 .lesson-markdown-code-toolbar {
@@ -16,9 +16,9 @@
   justify-content: space-between;
   gap: 8px;
   padding: 5px 8px 5px 12px;
-  background: #1b2230;
-  border-bottom: 1px solid #394152;
-  color: #bcc8da;
+  background: var(--ide-muted-surface, #1b2230);
+  border-bottom: 1px solid var(--ide-border, #394152);
+  color: var(--ide-muted, #bcc8da);
   font: 500 0.78rem/1.4 system-ui, sans-serif;
 }
 .lesson-markdown-code-toolbar > span { min-width: 0; overflow-wrap: anywhere; }
@@ -30,35 +30,35 @@
   border-radius: 5px;
   padding: 5px 7px;
 }
-.lesson-markdown-code-toolbar button:hover { color: #fff; background: #303a4b; }
-.lesson-markdown-code-toolbar button:focus-visible { outline: 2px solid #a58aff; }
+.lesson-markdown-code-toolbar button:hover { color: var(--ide-text, #fff); background: var(--ide-hover, #303a4b); }
+.lesson-markdown-code-toolbar button:focus-visible { outline: 2px solid #9c78ff; }
 .lesson-markdown-code-toolbar button:not([data-copied]) .lesson-copy-check,
 .lesson-markdown-code-toolbar button[data-copied] svg:not(.lesson-copy-check) { display: none; }
-.lesson-markdown-code-toolbar button[data-copied] .lesson-copy-check { color: #86efac; }
+.lesson-markdown-code-toolbar button[data-copied] .lesson-copy-check { color: var(--ide-success, #86efac); }
 .lesson-markdown .lesson-markdown-code pre {
   margin: 0;
   border-radius: 0;
   background: transparent;
   overflow: auto;
 }
-.lesson-markdown mark { background: #594475; color: #f3e9ff; border-radius: 3px; padding-inline: 0.16em; }
-.lesson-markdown details { border: 1px solid #394152; border-radius: 8px; padding: 0.65em 0.85em; margin-block: 1em; }
-.lesson-markdown summary { color: #e0e7f1; cursor: pointer; }
+.lesson-markdown mark { background: var(--ide-hover, #594475); color: var(--ide-text, #f3e9ff); border-radius: 3px; padding-inline: 0.16em; }
+.lesson-markdown details { border: 1px solid var(--ide-border, #394152); border-radius: 8px; padding: 0.65em 0.85em; margin-block: 1em; }
+.lesson-markdown summary { color: var(--ide-text, #e0e7f1); cursor: pointer; }
 .lesson-markdown details > :last-child { margin-bottom: 0; }
 .lesson-markdown img { max-width: 100%; height: auto; border-radius: 6px; }
 .lesson-markdown .katex-display { overflow-x: auto; overflow-y: hidden; padding-block: 3px; }
-.lesson-markdown .footnotes { margin-top: 1.25em; border-top: 1px solid #394152; font-size: 0.9em; }
+.lesson-markdown .footnotes { margin-top: 1.25em; border-top: 1px solid var(--ide-border, #394152); font-size: 0.9em; }
 .lesson-markdown .footnotes > ol { margin-bottom: 0; }
 .lesson-markdown :focus-visible { outline-offset: 3px; }
 
 .lesson-markdown .lesson-markdown-toc,
 .lesson-markdown .lesson-markdown-callout {
-  border: 1px solid #394152;
-  border-inline-start: 3px solid #a58aff;
+  border: 1px solid var(--ide-border, #394152);
+  border-inline-start: 3px solid #9c78ff;
   border-radius: 8px;
   padding: 0.65em 0.9em;
   margin-block: 1em;
-  background: #1b2230;
+  background: var(--ide-muted-surface, #1b2230);
 }
 .lesson-markdown .lesson-markdown-callout--tip { border-inline-start-color: #5dd8a2; }
 .lesson-markdown .lesson-markdown-callout--warning,
@@ -69,11 +69,11 @@
 .lesson-markdown .lesson-markdown-toc > ul { margin-bottom: 0; }
 .lesson-markdown .lesson-markdown-toc > ul { max-height: 16em; overflow: auto; }
 .lesson-markdown .lesson-markdown-spoiler { display: inline-block; padding: 0.15em 0.5em; margin-block: 0; }
-.lesson-markdown kbd { border: 1px solid #46536a; border-radius: 4px; padding: 0.1em 0.35em; }
+.lesson-markdown kbd { border: 1px solid var(--ide-outline, #46536a); border-radius: 4px; padding: 0.1em 0.35em; }
 .lesson-markdown abbr[title] { cursor: help; text-decoration: underline dotted; }
 .lesson-markdown dt { font-weight: 600; }
 .lesson-markdown dd { margin-inline-start: 1.3em; }
-.lesson-markdown figcaption { color: #aab6cc; }
+.lesson-markdown figcaption { color: var(--ide-muted, #aab6cc); }
 .lesson-markdown table { display: block; overflow-x: auto; }
 .lesson-markdown .lesson-markdown-code-lines {
   display: block;
@@ -92,12 +92,12 @@
   width: var(--lesson-code-number-width);
   margin-inline-end: 0.75em;
   padding-inline-end: 0.55em;
-  border-inline-end: 1px solid #394152;
+  border-inline-end: 1px solid var(--ide-border, #394152);
   box-sizing: content-box;
   text-align: end;
-  color: #aab6cc;
+  color: var(--ide-muted, #aab6cc);
   user-select: none;
 }
-.lesson-markdown-highlight-line { background: #34314a; }
+.lesson-markdown-highlight-line { background: var(--ide-hover, #34314a); }
 .lesson-markdown-center { text-align: center; }
-.lesson-markdown-container { border-inline-start: 2px solid #46536a; padding-inline-start: 0.85em; }
+.lesson-markdown-container { border-inline-start: 2px solid var(--ide-outline, #46536a); padding-inline-start: 0.85em; }

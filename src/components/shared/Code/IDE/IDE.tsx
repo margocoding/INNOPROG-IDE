@@ -6,7 +6,7 @@ import SharedConsoleIntro from '../../Room/Settings/SharedConsoleIntro';
 import { useConsoleExecution, CONSOLE_LANGUAGES } from '../../../../hooks/useConsoleExecution';
 import { extractPasteRoomCode } from "../../../../utils/pasteTaskWrappers";
 import { useDisclosure } from "@heroui/react";
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SqliteWorkspace } from "../../../../services/sqliteWorkspace";
 import { useCodeExecution } from "../../../../hooks/useCodeExecution";
@@ -307,7 +307,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const isCabinetTask = isEmbeddedApp && !roomId && Boolean(parentOrigin) &&
     (document.referrer === parentOrigin || document.referrer.startsWith(`${parentOrigin}/`));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle("ide-loading-light", lightTheme);
     document.body.classList.toggle("light", lightTheme);
     return () => {
@@ -1145,7 +1145,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           roomLessonControl={roomId && webSocketData?.isTeacher && !webSocketData.completed &&
             webSocketData.isJoinedRoom && webSocketData.selectLesson ?
             <Suspense fallback={null}>
-              <LessonPicker room={roomId} active={lesson} select={webSocketData.selectLesson} />
+              <LessonPicker lightTheme={lightTheme} room={roomId} active={lesson} select={webSocketData.selectLesson} />
             </Suspense> : undefined}
           completedSession={webSocketData?.completed}
           onCompleteSession={webSocketData?.completeSession}
