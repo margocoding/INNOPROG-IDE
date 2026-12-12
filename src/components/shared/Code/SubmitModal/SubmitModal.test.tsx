@@ -77,6 +77,15 @@ describe("SubmitModal", () => {
     expect(apply).toHaveAttribute("aria-busy", "false");
   });
 
+  it("ignores the shortcut already handled by the editor to open the dialog", () => {
+    const state = props();
+    render(<SubmitModal {...state} />);
+    const shortcut = new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, cancelable: true });
+    shortcut.preventDefault();
+    fireEvent(window, shortcut);
+    expect(state.onApply).not.toHaveBeenCalled();
+  });
+
   it("submits with keyboard shortcut and ignores typing Enter", async () => {
     const state = props();
     render(<SubmitModal {...state} />);

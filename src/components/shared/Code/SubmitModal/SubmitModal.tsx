@@ -119,6 +119,7 @@ const SubmitModal: React.FC<SubmitModalProps> = ({
 
 			if (
 				(!isSubmitShortcut && !isApplyFromNoDataState) ||
+				event.defaultPrevented ||
 				event.isComposing ||
 				event.repeat
 			) {
