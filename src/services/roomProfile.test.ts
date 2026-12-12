@@ -89,3 +89,23 @@ it("keeps a new profile when an earlier logout response arrives late", async () 
   await sync();
   expect(request.mock.calls.at(-1)[1].body).toBe(JSON.stringify({ socketId: "same", clear: true }));
 });
+
+it("queues a fresh cookie check after a slow refresh and only associates the latest account", async () => {
+  let finish!: () => void;
+  request.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: true, json: async () => ({ access_token: "stale" }) });
+  })).mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "current" }) })
+    .mockResolvedValueOnce({ ok: true });
+  const joined = syncRoomProfile("test", "proof", "slow");
+  const focus = syncRoomProfile("test", "proof", "slow", true);
+  const visible = syncRoomProfile("test", "proof", "slow", true);
+  expect(request).toHaveBeenCalledTimes(1);
+  finish();
+  await Promise.all([joined, focus, visible]);
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    "https://api.innoprog.ru/platform/session/refresh",
+    "https://api.innoprog.ru/platform/session/refresh",
+    "/api/room/test/profile",
+  ]);
+  expect(request.mock.calls[2][1].headers.Authorization).toBe("Bearer current");
+});

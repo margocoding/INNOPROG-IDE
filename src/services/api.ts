@@ -67,6 +67,7 @@ function getLocalTaskPreview(taskId: string): Task | null {
 let platformAccessToken = "";
 let restoredFromCookie = false;
 let lastProfile: { socketId: string } | undefined;
+let profileCheck = 0;
 let platformSessionPromise: Promise<string> | null = null;
 let launchBrowserNonce = "";
 let launchCodeFingerprint = "";
@@ -119,6 +120,9 @@ export function clearPlatformAccessSession(): void {
 
 async function restorePlatformSession(bootstrapTimeoutMs = API_REQUEST_TIMEOUT_MS, recheck = false): Promise<string> {
 	if (platformAccessToken && !recheck) return platformAccessToken;
+	// A focus event may follow an account change while an older refresh is
+	// still in flight. Wait for it, then share only a newly started refresh.
+	if (recheck && platformSessionPromise) await platformSessionPromise.catch(() => "");
 	if (platformSessionPromise) return platformSessionPromise;
 	platformSessionPromise = (async () => {
 		const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -203,7 +207,9 @@ export async function syncRoomProfile(
 	const fragment = new URLSearchParams(location.hash.slice(1));
 	if (["launch_code", "platform_auth", "auth"].some(key => fragment.has(key))) return;
 	try {
+		const check = ++profileCheck;
 		const token = await restorePlatformSession(2000, recheck);
+		if (check !== profileCheck) return;
 		if (token && !restoredFromCookie) return;
 		if (!token && (!recheck || lastProfile?.socketId !== socketId)) return;
 		// A new sign-in on the same socket supersedes a pending logout.
