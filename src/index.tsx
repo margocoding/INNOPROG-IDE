@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import App from "./App";
+import { prepareDirectTask } from "./services/directTaskEntry";
 import "./index.css";
 import reportWebVitals from "./reportWebVitals";
 import ErrorBoundary from "./components/shared/ErrorBoundary/ErrorBoundary";
@@ -46,7 +47,7 @@ document.addEventListener("touchstart", function (event) {
 });
 window.__ideStartupDiagnostics?.mark("app_entry");
 
-root.render(
+const renderApp = () => root.render(
   <React.StrictMode>
     <ToastContainer theme="dark" />
     <BrowserRouter>
@@ -58,6 +59,29 @@ root.render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+const entry = prepareDirectTask();
+if (!entry) {
+  renderApp();
+} else {
+  root.render(
+    <div className="education-loader" role="status" aria-label="Проверяем вход">
+      <img alt="" className="education-loader__logo" src="/logo-light.png" />
+      <div className="education-loader__bar" aria-hidden="true">
+        <div className="education-loader__bar-fill" />
+      </div>
+    </div>
+  );
+  void entry.then(result => {
+    if (result === "ready") renderApp();
+    else if (result !== "redirect") root.render(
+      <div role="alert" style={{ color: "white", background: "#1E1F26", padding: 24 }}>
+        {result}
+        <p><a style={{ color: "white" }} href="/">Открыть свободную IDE</a></p>
+      </div>
+    );
+  });
+}
 
 if (typeof window.requestAnimationFrame === "function") {
   window.requestAnimationFrame(() => window.__ideStartupDiagnostics?.mark("render_scheduled"));

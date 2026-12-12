@@ -166,6 +166,25 @@ async function restorePlatformSession(bootstrapTimeoutMs = API_REQUEST_TIMEOUT_M
 	return platformSessionPromise;
 }
 
+// Run before mounting a protected standalone task. Only a missing primary
+// session may trigger login. Access to the requested task remains API-owned.
+export async function openDirectTaskSession(clientId: string): Promise<"ready" | "login" | "mismatch"> {
+	const response = await fetchWithTimeout(`${PLATFORM_API_URL}/platform/session/refresh`, {
+		method: "POST",
+		credentials: "include",
+		headers: { "Content-Type": "application/json" },
+	});
+	if (response.status === 401) return "login";
+	if (!response.ok) throw new Error("Session unavailable");
+	const payload = await response.json();
+	if (String(payload?.client_id) !== clientId) return "mismatch";
+	if (typeof payload?.access_token !== "string" || !payload.access_token.trim()) {
+		throw new Error("Session unavailable");
+	}
+	platformAccessToken = payload.access_token.trim();
+	return "ready";
+}
+
 export async function recordStandaloneIdeVisit(): Promise<void> {
     const headers = await protectedTaskHeaders(2000);
     if (!headers.Authorization && !headers["X-Telegram-Init-Data"]) return;

@@ -87,3 +87,13 @@ preview visit `/scripts/error-screen-preview.html` on the dev server.
 Runtime diagnostics are rendered separately from normal output and confirmed
 input prompts. Mobile navigation icons have identical16px geometry. A full
 execution pool reports a retryable busy state rather than rerunning code.
+
+## INNOPROG ID pilot
+
+Build with `REACT_APP_INNOPROG_ID=1` only after the ID frontend supports
+`/login?to=ide` with the fixed return address `https://ide.innoprog.ru/?id-return=1`.
+The default is off. Only standalone task links with numeric `task_id` and
+`client_id` use the pilot. The IDE restores the API session before opening the
+editor, and redirects once on a missing session. Rooms, public execution,
+Telegram and cabinet launches keep their existing entry points. Rebuild with
+the flag off for rollback.

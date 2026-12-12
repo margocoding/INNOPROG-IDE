@@ -7,6 +7,7 @@ RUN npm ci
 
 COPY . .
 
+ARG REACT_APP_INNOPROG_ID=0
 ARG REACT_APP_BOT_API_URL=/bot-api
 ARG REACT_APP_WS_URL=https://ide.innoprog.ru
 ARG REACT_APP_PARENT_APP_ORIGIN=https://app.innoprog.ru

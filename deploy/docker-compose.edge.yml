@@ -81,6 +81,7 @@ services:
       context: /opt/innoprog/apps/INNOPROG-IDE
       dockerfile: Dockerfile
       args:
+        REACT_APP_INNOPROG_ID: ${REACT_APP_INNOPROG_ID:-0}
         REACT_APP_BOT_API_URL: ${REACT_APP_BOT_API_URL:-/bot-api}
         REACT_APP_WS_URL: ${REACT_APP_WS_URL:-https://ide.innoprog.ru}
         REACT_APP_PARENT_APP_ORIGIN: ${REACT_APP_PARENT_APP_ORIGIN:-https://app.innoprog.ru}

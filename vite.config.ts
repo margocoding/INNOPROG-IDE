@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   const previewRoomPort = Number(process.env.IDE_LOCAL_ROOM_PORT ?? 0);
   const previewCatalogPort = Number(process.env.IDE_LOCAL_CATALOG_PORT ?? 0);
   const environmentNames = [
+    'REACT_APP_INNOPROG_ID',
     'REACT_APP_BOT_API_URL',
     'REACT_APP_WS_URL',
     'REACT_APP_PARENT_APP_ORIGIN',
