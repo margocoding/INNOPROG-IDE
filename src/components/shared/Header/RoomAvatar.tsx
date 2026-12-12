@@ -1,6 +1,10 @@
 import React from "react";
 import type { RoomMember } from "../../../hooks/useWebSocket";
 
+export function profileName(member: RoomMember) {
+  return [member.profile?.first_name, member.profile?.last_name].filter(Boolean).join(" ");
+}
+
 function trustedAvatar(roomId: string, value?: string | null) {
   const prefix = `/api/room/${encodeURIComponent(roomId)}/profile/avatar/`;
   if (value?.startsWith(prefix) && /^[a-f0-9-]{36}$/i.test(value.slice(prefix.length))) return value;
@@ -13,7 +17,7 @@ export default function RoomAvatar({ member, roomId }: { member: RoomMember; roo
   if (url && url !== failedUrl) {
     return <img
       src={url}
-      alt={`Фото профиля INNOPROG — ${member.username || profile?.first_name || member.telegramId}`}
+      alt={`Фото профиля INNOPROG — ${profileName(member) || member.username || member.telegramId}`}
       referrerPolicy="no-referrer"
       className="w-full h-full rounded-full object-cover"
       onError={() => setFailedUrl(url)}
@@ -21,5 +25,5 @@ export default function RoomAvatar({ member, roomId }: { member: RoomMember; roo
   }
   const initials = [profile?.first_name, profile?.last_name]
     .map(part => part?.[0]).join("").toUpperCase();
-  return <>{member.username?.slice(0, 2).toUpperCase() || initials || member.telegramId.slice(0, 2)}</>;
+  return <>{initials || member.username?.slice(0, 2).toUpperCase() || member.telegramId.slice(0, 2)}</>;
 }

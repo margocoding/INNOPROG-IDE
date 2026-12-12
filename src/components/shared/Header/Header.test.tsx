@@ -114,7 +114,7 @@ describe("Header", () => {
   });
 });
 
-it("shows each verified room profile, keeps aliases and falls back safely", () => {
+it("shows one full name in place of each verified alias and preserves guest names", () => {
   const avatar = "/api/room/abc/profile/avatar/11223344-5555-4444-8888-001122334455";
   const profile = { first_name: "Анна", last_name: "Мирова", avatar_url: avatar };
   render(<Header roomId="abc" myTelegramId="self" members={[
@@ -122,9 +122,9 @@ it("shows each verified room profile, keeps aliases and falls back safely", () =
     { ...members[1], username: "Псевдоним", online: true, profile },
     { ...members[1], telegramId: "third", username: "Псевдоним", online: true },
   ]} />);
-  expect(screen.getAllByText("Имя: Анна")).toHaveLength(2);
-  expect(screen.getAllByText("Фамилия: Мирова")).toHaveLength(2);
-  expect(screen.getAllByText("Псевдоним")).toHaveLength(2);
+  expect(screen.getAllByText("Анна Мирова")).toHaveLength(2);
+  expect(screen.queryByText(/^(Имя|Фамилия):/)).toBeNull();
+  expect(screen.getAllByText("Псевдоним")).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Изменить моё имя в комнате" })).toBeEnabled();
   const images = screen.getAllByAltText(/Фото профиля/);
   expect(images).toHaveLength(2);
@@ -132,5 +132,5 @@ it("shows each verified room profile, keeps aliases and falls back safely", () =
     expect(image).toHaveAttribute("src", avatar);
     fireEvent.error(image);
   });
-  expect(screen.getAllByText("ПС")).toHaveLength(4);
+  expect(screen.getAllByText("АМ")).toHaveLength(4);
 });

@@ -12,7 +12,7 @@ import { RoomPermissions } from "../../../types/room";
 import Settings, { type SharedConsoleSetting } from "../Room/Settings/Settings";
 import { RoomMember } from "../../../hooks/useWebSocket";
 import StartFormModal from "../Room/StartFormModal/StartFormModal";
-import RoomAvatar from "./RoomAvatar";
+import RoomAvatar, { profileName } from "./RoomAvatar";
 import "./Header.css";
 
 interface IProps {
@@ -55,11 +55,6 @@ const Header: React.FC<IProps> = ({
   );
   const [showMembersCard, setShowMembersCard] = React.useState<boolean>(false);
 
-  const suggestedName = (member: RoomMember) =>
-    [member.profile?.first_name, member.profile?.last_name].filter(Boolean).join(" ");
-  const displayName = (member: RoomMember) =>
-    member.username || suggestedName(member) || member.telegramId;
-
   const handleMemberClick = (member: RoomMember) => {
     // Разрешаем редактировать только свой профиль
     if (member.telegramId === myTelegramId || isTeacher) {
@@ -84,8 +79,8 @@ const Header: React.FC<IProps> = ({
         return a.online ? -1 : 1;
       }
       // Внутри каждой группы сортируем по имени
-      const nameA = a.username || a.telegramId;
-      const nameB = b.username || b.telegramId;
+      const nameA = profileName(a) || a.username || a.telegramId;
+      const nameB = profileName(b) || b.username || b.telegramId;
       return nameA.localeCompare(nameB);
     });
   }, [members]);
@@ -194,7 +189,7 @@ const Header: React.FC<IProps> = ({
                 disabled={!isTeacher && member.telegramId !== myTelegramId}
                 aria-label={member.telegramId === myTelegramId
                   ? "Изменить моё имя в комнате"
-                  : displayName(member)}
+                  : profileName(member) || member.username || member.telegramId}
                 key={member.telegramId}
                 className={`room-header-avatar border-2 p-[2px] md:p-[3px] rounded-full cursor-pointer transition-all duration-200 hover:scale-105 flex-shrink-0 ${
                   member?.userColor && `border-[${member?.userColor}]`
@@ -206,7 +201,7 @@ const Header: React.FC<IProps> = ({
                 title={
                   member.telegramId === myTelegramId
                     ? "Нажмите чтобы изменить имя"
-                    : `Участник: ${displayName(member)} ${
+                    : `Участник: ${profileName(member) || member.username || member.telegramId} ${
                         member.online ? "(онлайн)" : "(оффлайн)"
                       }`
                 }
@@ -340,7 +335,7 @@ const Header: React.FC<IProps> = ({
                                   : "text-ide-text-secondary"
                               }`}
                             >
-                              {member.username || suggestedName(member) ||
+                              {profileName(member) || member.username ||
                                 `User ${member.telegramId.slice(-4)}`}
                             </span>
 
@@ -351,12 +346,6 @@ const Header: React.FC<IProps> = ({
                             )}
                           </div>
 
-                          {member.profile && (
-                            <div className="text-xs text-ide-text-secondary break-words">
-                              {member.profile.first_name && <div>Имя: {member.profile.first_name}</div>}
-                              {member.profile.last_name && <div>Фамилия: {member.profile.last_name}</div>}
-                            </div>
-                          )}
                           <div className="flex items-center gap-2 mt-0.5">
                             <div
                               className={`w-2 h-2 rounded-full ${
@@ -398,7 +387,7 @@ const Header: React.FC<IProps> = ({
         onOpenChange={onOpenChange}
         onSendForm={handleEditSubmit}
         currentUsername={editingMember?.username || ""}
-        suggestedName={editingMember?.isYourself && self ? suggestedName(self) : undefined}
+        suggestedName={editingMember?.isYourself && self ? profileName(self) : undefined}
         rememberName={editingMember?.telegramId === myTelegramId}
       />
     </>
