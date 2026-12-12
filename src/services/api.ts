@@ -66,7 +66,7 @@ function getLocalTaskPreview(taskId: string): Task | null {
 
 let platformAccessToken = "";
 let restoredFromCookie = false;
-let lastProfileSocket = "";
+let lastProfile: { socketId: string } | undefined;
 let platformSessionPromise: Promise<string> | null = null;
 let launchBrowserNonce = "";
 let launchCodeFingerprint = "";
@@ -205,8 +205,10 @@ export async function syncRoomProfile(
 	try {
 		const token = await restorePlatformSession(2000, recheck);
 		if (token && !restoredFromCookie) return;
-		if (!token && (!recheck || lastProfileSocket !== socketId)) return;
-		lastProfileSocket = token ? socketId : "";
+		if (!token && (!recheck || lastProfile?.socketId !== socketId)) return;
+		// A new sign-in on the same socket supersedes a pending logout.
+		if (token) lastProfile = { socketId };
+		const profile = lastProfile;
 		const headers: Record<string, string> = { "X-Room-Token": roomToken, "Content-Type": "application/json" };
 		if (token) headers.Authorization = `Bearer ${token}`;
 		const response = await fetchWithTimeout(`/api/room/${encodeURIComponent(roomId)}/profile`, {
@@ -214,6 +216,8 @@ export async function syncRoomProfile(
 			body: JSON.stringify(token ? { socketId } : { socketId, clear: true }),
 			credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
 		}, 5000);
+		if (profile !== lastProfile) return;
+		if (!token && response.ok) lastProfile = undefined;
 		if (response.status === 401 && token === platformAccessToken) platformAccessToken = "";
 	} catch {
 		// Profile availability must never gate room entry.

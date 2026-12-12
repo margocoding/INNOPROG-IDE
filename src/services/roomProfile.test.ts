@@ -49,3 +49,43 @@ it("rechecks the cookie on focus, replaces the account and clears the socket on 
   expect(options.headers.Authorization).toBeUndefined();
   expect(options.body).toBe(JSON.stringify({ socketId: "socket", clear: true }));
 });
+
+it("retries a failed logout on focus and stops after the server acknowledges it", async () => {
+  const sync = () => syncRoomProfile("test", "proof", "retry", true);
+  request.mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "first" }) })
+    .mockResolvedValueOnce({ ok: true });
+  await sync();
+  for (const status of [503, 200]) {
+    request.mockResolvedValueOnce({ status: 401 }).mockResolvedValueOnce({ status, ok: status === 200 });
+    await sync();
+    expect(request.mock.calls.at(-1)[1].body).toBe(JSON.stringify({ socketId: "retry", clear: true }));
+  }
+  request.mockResolvedValueOnce({ status: 401 });
+  await sync();
+  expect(request).toHaveBeenCalledTimes(7);
+});
+
+it("keeps a new profile when an earlier logout response arrives late", async () => {
+  const sync = () => syncRoomProfile("test", "proof", "same", true);
+  const login = async (token: string) => {
+    request.mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: token }) })
+      .mockResolvedValueOnce({ ok: true });
+    await sync();
+  };
+  await login("first");
+  let acknowledge!: () => void;
+  let started!: () => void;
+  const pending = new Promise<void>(resolve => { started = resolve; });
+  request.mockResolvedValueOnce({ status: 401 }).mockImplementationOnce(() => new Promise(resolve => {
+    acknowledge = () => resolve({ ok: true });
+    started();
+  }));
+  const logout = sync();
+  await pending;
+  await login("second");
+  acknowledge();
+  await logout;
+  request.mockResolvedValueOnce({ status: 401 }).mockResolvedValueOnce({ ok: true });
+  await sync();
+  expect(request.mock.calls.at(-1)[1].body).toBe(JSON.stringify({ socketId: "same", clear: true }));
+});
