@@ -526,8 +526,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         return;
       }
 
-      if (standaloneEditor) await handleRunCode();
-      else await onModalRunCode();
+      await onModalRunCode();
     } finally {
       primaryActionPendingRef.current = false;
     }
@@ -543,8 +542,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     isRunning,
     isRoomLoading,
     onModalRunCode,
-    handleRunCode,
-    standaloneEditor,
     onClose,
     showEmbeddedRejection,
     shared.showIntro,

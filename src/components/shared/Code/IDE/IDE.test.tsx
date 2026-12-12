@@ -416,6 +416,18 @@ describe("IDE", () => {
     expect(screen.getByTestId("task")).toHaveAttribute("data-restrict-selection", String(restricted));
   });
 
+  it("opens parameters on the first standalone run and waits for confirmation", async () => {
+    render(<IDE telegramId="123" />);
+    fireEvent.click(screen.getByText("change-code"));
+    expect(screen.getByText("Параметры").closest("button")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByText("primary"));
+    expect(mockHandleRunCode).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Входные данные"), { target: { value: "42" } });
+    fireEvent.click(screen.getByText("batch-run"));
+    await waitFor(() => expect(mockHandleRunCode).toHaveBeenCalledTimes(1));
+    expect(mockHandleRunCode).toHaveBeenCalledWith(expect.objectContaining({ inputData: "42" }));
+  });
+
   it("renders standalone editor, runs actions and remembers resizing", () => {
     render(<IDE telegramId="123" />);
     expect(screen.getByText("header")).toBeInTheDocument();
@@ -430,7 +442,7 @@ describe("IDE", () => {
   });
 
   it.each([{ ctrlKey: true }, { metaKey: true }])(
-    "runs from the focused editor before its own Enter handler with %j",
+    "opens parameters from the focused editor before its own Enter handler with %j",
     async (modifier) => {
       render(<IDE telegramId="123" />);
       const editor = screen.getByTestId("editor");
@@ -442,11 +454,11 @@ describe("IDE", () => {
       editor.addEventListener("keydown", editorEnterHandler);
 
       fireEvent.keyDown(editor, { key: "Enter", ...modifier });
-      await waitFor(() => expect(mockHandleRunCode).toHaveBeenCalledTimes(1));
+      expect(await screen.findByLabelText("Входные данные")).toBeInTheDocument();
       expect(editorEnterHandler).toHaveReturnedWith(true);
 
       fireEvent.keyDown(editor, { key: "Enter", repeat: true, ...modifier });
-      expect(mockHandleRunCode).toHaveBeenCalledTimes(1);
+      expect(mockHandleRunCode).not.toHaveBeenCalled();
     },
   );
 
