@@ -1317,9 +1317,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         <Footer
           hideRetry={consoleMode}
           runModeSelector={consoleAvailable || (standaloneEditor && !isHtmlMode && !isConfigurationMode) ? <div className="console-run-mode" role="group" aria-label="Режим запуска">
-            <button type="button" aria-pressed={consoleAvailable ? !consoleMode : undefined} aria-haspopup={standaloneEditor ? "dialog" : undefined} disabled={isRunning || consoleBusy} onClick={() => {
+            <button type="button" aria-pressed={!consoleMode} disabled={isRunning || consoleBusy} onClick={() => {
               selectRunMode('batch');
-              if (standaloneEditor) void onModalRunCode();
             }}><InputIcon/><span>{standaloneEditor ? "Параметры" : "С входными данными"}</span></button>
             {consoleAvailable && <button type="button" aria-pressed={consoleMode} disabled={isRunning || consoleBusy} onClick={() => {
               selectRunMode('console');

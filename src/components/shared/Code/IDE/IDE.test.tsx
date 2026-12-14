@@ -302,7 +302,12 @@ describe("IDE", () => {
     const actor = within((role === "teacher" ? teacher : student).container);
     const observer = within((role === "teacher" ? student : teacher).container);
 
-    fireEvent.click(actor.getByRole("button", { name: "С входными данными" }));
+    const batch = actor.getByRole("button", { name: "С входными данными" });
+    fireEvent.click(actor.getByRole("button", { name: "Консоль" }));
+    expect(batch).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(batch);
+    expect(batch).toHaveAttribute("aria-pressed", "true");
+    expect(actor.queryByLabelText("Входные данные")).not.toBeInTheDocument();
     fireEvent.click(actor.getByText("primary"));
     fireEvent.change(actor.getByRole("textbox", { name: "Входные данные" }), { target: { value: "Артемий" } });
     expect(observer.queryByRole("textbox", { name: "Входные данные" })).not.toBeInTheDocument();
@@ -422,7 +427,12 @@ describe("IDE", () => {
   it("opens parameters on the first standalone run and waits for confirmation", async () => {
     render(<IDE telegramId="123" />);
     fireEvent.click(screen.getByText("change-code"));
-    expect(screen.getByText("Параметры").closest("button")).toHaveAttribute("aria-pressed", "true");
+    const batch = screen.getByRole("button", { name: "Параметры" });
+    fireEvent.click(screen.getByRole("button", { name: "Консоль" }));
+    expect(batch).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(batch);
+    expect(batch).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByLabelText("Входные данные")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("primary"));
     expect(mockHandleRunCode).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Входные данные"), { target: { value: "42" } });
