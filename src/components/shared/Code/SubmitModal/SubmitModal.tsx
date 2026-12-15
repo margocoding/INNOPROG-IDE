@@ -141,13 +141,15 @@ const SubmitModal: React.FC<SubmitModalProps> = ({
 		<Modal
 			onOpenChange={open => { if (!applyingRef.current) onOpenChange(open); }}
 			isOpen={isOpen}
+			placement={submitResult === "error" ? "center" : undefined}
+			scrollBehavior={submitResult === "error" ? "inside" : undefined}
 			isDismissable={!applyingData}
 			isKeyboardDismissDisabled={applyingData}
 			hideCloseButton={applyingData}
 		>
-			<ModalContent>
+			<ModalContent className={submitResult === "error" ? "!max-h-[calc(100dvh-24px)]" : undefined}>
 				<ModalHeader>
-					{submitResult === "no_data" ? "Введите данные" : submitResult === "error" ? <>Решение не принято{isOpen && <VerdictEmoji />}</> : null}
+					{submitResult === "no_data" ? "Введите данные" : submitResult === "error" ? <span className="sr-only">Ошибка проверки</span> : null}
 				</ModalHeader>
 				<ModalBody>
 					<div className="text-center text-3xl">
@@ -174,7 +176,7 @@ const SubmitModal: React.FC<SubmitModalProps> = ({
 							</div>
 						) : submitResult === "error" ? (
 							<div className="flex flex-col items-center gap-4 py-2">
-								<div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-500">
+								<div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-500 [@media(max-height:430px)]:hidden">
 									<svg
 										className="h-9 w-9"
 										viewBox="0 0 24 24"
@@ -189,8 +191,11 @@ const SubmitModal: React.FC<SubmitModalProps> = ({
 										/>
 									</svg>
 								</div>
-								<div className="text-base font-medium leading-6">
-									{(submitMessage || "Не все проверки прошли").trim().replace(/[.\s]+$/, "")}
+								<div className="w-full text-base leading-6">
+									<strong className="block">Решение не принято{isOpen && <VerdictEmoji />}</strong>
+									<p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+										{submitMessage?.trim() || "Не все проверки прошли"}
+									</p>
 								</div>
 							</div>
 						) : (
@@ -239,7 +244,7 @@ const SubmitModal: React.FC<SubmitModalProps> = ({
 				)}
 				{submitResult === "error" && (
 					<ModalFooter className="flex justify-center w-full">
-						<Button color="secondary" className="w-full" onPress={onClose}>
+						<Button size="lg" color="secondary" className="w-full font-semibold bg-[#9c78ff] text-white" onPress={onClose}>
 							Попробуйте ещё раз
 						</Button>
 					</ModalFooter>

@@ -124,6 +124,18 @@ describe("SubmitModal", () => {
     expect(state.onApply).not.toHaveBeenCalled();
   });
 
+  it("shows the rejection reason and returns to editing without submitting or advancing", () => {
+    const state = props({ submitResult: "error", submitMessage: "Укажите INT.", showNextAction: true });
+    render(<SubmitModal {...state} />);
+    expect(screen.getByText("Решение не принято")).toBeInTheDocument();
+    expect(screen.getByText("Укажите INT.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Дальше" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Попробуйте ещё раз" }));
+    expect(state.onClose).toHaveBeenCalledTimes(1);
+    expect(state.onNext).not.toHaveBeenCalled();
+    expect(state.onApply).not.toHaveBeenCalled();
+  });
+
   it("renders the embedded task next action under a successful result", () => {
     const state = props({ submitResult: "success", showNextAction: true });
     render(<SubmitModal {...state} />);

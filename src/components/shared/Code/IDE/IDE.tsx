@@ -301,8 +301,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const submitOnly = isConfigurationMode || (isEmbeddedApp && !roomId && language === Language.JAVA &&
     task?.has_public_example === false && !task.answers?.length);
 
-  // Keep rejected solutions visible without trapping focus in the IDE iframe.
-  const showEmbeddedRejection = isEmbeddedApp && isOpen && submitResult === "error";
   const parentOrigin = resolveParentOrigin();
   const isCabinetTask = isEmbeddedApp && !roomId && Boolean(parentOrigin) &&
     (document.referrer === parentOrigin || document.referrer.startsWith(`${parentOrigin}/`));
@@ -494,7 +492,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     if (
       isRoomLoading || primaryActionPendingRef.current ||
       isRunning || consoleBusy ||
-      (isOpen && !showEmbeddedRejection) || shared.showIntro ||
+      isOpen || shared.showIntro ||
       (lesson?.revision && webSocketData?.codeSyncState !== "synchronized") ||
       (taskId &&
         (!taskDataReady || !initialCodeReady || initialCodeLoadFailed))
@@ -503,7 +501,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     }
 
     primaryActionPendingRef.current = true;
-    if (showEmbeddedRejection) onClose();
     try {
       if (requested === "submit" && taskId) {
         await onSendCheck();
@@ -550,8 +547,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     isRunning,
     isRoomLoading,
     onModalRunCode,
-    onClose,
-    showEmbeddedRejection,
     shared.showIntro,
     onSendCheck,
     status,
@@ -566,7 +561,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         !event.altKey && !event.shiftKey;
 
       if (!isRunShortcut || event.isComposing || event.defaultPrevented ||
-          (isOpen && !showEmbeddedRejection) || shared.showIntro) {
+          isOpen || shared.showIntro) {
         return;
       }
 
@@ -580,7 +575,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     return () => {
       window.removeEventListener("keydown", handleRunShortcut, true);
     };
-  }, [isOpen, runPrimaryAction, shared.showIntro, showEmbeddedRejection]);
+  }, [isOpen, runPrimaryAction, shared.showIntro]);
 
   useEffect(() => {
     if (webSocketData?.language) {
@@ -1121,7 +1116,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         onDismiss={shared.dismissIntro} />
 
       <SubmitModal
-        isOpen={isOpen && !showEmbeddedRejection}
+        isOpen={isOpen}
         onOpenChange={onOpenChange}
         onClose={onClose}
         submitResult={submitResult}
@@ -1308,16 +1303,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             />}
           </div>
         </main>
-
-        {showEmbeddedRejection && (
-          <section className="ide-embedded-rejection bg-ide-secondary border-ide-border" aria-label="Решение не принято">
-            <div role="alert">
-              <strong>Решение не принято</strong>
-              <p>{(submitMessage || "Не все проверки прошли").trim().replace(/[.\s]+$/, "")}</p>
-            </div>
-            <button type="button" onClick={onClose}>Попробуйте ещё раз</button>
-          </section>
-        )}
 
         <Footer
           hideRetry={consoleMode}
