@@ -9,7 +9,7 @@ import { useDisclosure } from "@heroui/react";
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SqliteWorkspace } from "../../../../services/sqliteWorkspace";
-import { useCodeExecution } from "../../../../hooks/useCodeExecution";
+import { useCodeExecution, type ExecutionAction } from "../../../../hooks/useCodeExecution";
 import { api } from "../../../../services/api";
 import { getInitialCode, getInitialTask } from "../../../../services/initialTask";
 import { clearSubmittedTaskCodeDraft, readTaskCodeDraft, taskCodeDraftKey, writeTaskCodeDraft } from "../../../../services/taskCodeDraft";
@@ -490,7 +490,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     (!webSocketData?.isConnected || !webSocketData?.isJoinedRoom)
   );
 
-  const runPrimaryAction = useCallback(async () => {
+  const runPrimaryAction = useCallback(async (requested?: ExecutionAction) => {
     if (
       isRoomLoading || primaryActionPendingRef.current ||
       isRunning || consoleBusy ||
@@ -505,6 +505,10 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     primaryActionPendingRef.current = true;
     if (showEmbeddedRejection) onClose();
     try {
+      if (requested === "submit" && taskId) {
+        await onSendCheck();
+        return;
+      }
       if (consoleMode) {
         setActiveTab("output");
         if (shared.enabled) {
@@ -524,7 +528,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         return;
       }
 
-      if (status === "success" && taskId) {
+      if (status === "success" && taskId && !(isEmbeddedApp && !roomId && embeddedTaskGrading === "manual")) {
         await onSendCheck();
         return;
       }
@@ -534,6 +538,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       primaryActionPendingRef.current = false;
     }
   }, [
+    isEmbeddedApp, roomId, embeddedTaskGrading,
     consoleMode, consoleExecution.start, consoleBusy, code, language,
     shared.enabled, shared.run?.id, startSharedRun, ownsSharedRun,
     lesson?.revision, webSocketData?.codeSyncState,

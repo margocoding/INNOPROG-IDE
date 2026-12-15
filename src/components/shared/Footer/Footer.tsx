@@ -24,7 +24,7 @@ interface FooterProps {
   compactEmbedded?: boolean;
   submitOnly?: boolean;
   taskGradingMode?: EmbeddedTaskGradingMode;
-  onPrimaryAction?: () => Promise<void>;
+  onPrimaryAction?: (action?: ExecutionAction) => Promise<void>;
 }
 
 const Footer: React.FC<FooterProps> = ({
@@ -62,23 +62,18 @@ const Footer: React.FC<FooterProps> = ({
   const action = isSubmitAction ? "submit" : "run";
   const busyAction = executionAction ?? pendingAction ?? action;
 
-  const handleButtonClick = async (requestedAction = action) => {
-    if (requestedAction !== action || isRunning || blockedReason || actionPendingRef.current) return;
+  const handleButtonClick = async (requestedAction: ExecutionAction = action) => {
+    if (isRunning || blockedReason || actionPendingRef.current) return;
 
     actionPendingRef.current = true;
-    setPendingAction(action);
+    setPendingAction(requestedAction);
     try {
       if (onPrimaryAction) {
-        await onPrimaryAction();
+        await onPrimaryAction(showSeparateActions ? requestedAction : undefined);
         return;
       }
 
-      if (isSubmitOnlyMode && hasTask) {
-        await onSubmitCheck();
-        return;
-      }
-
-      if (status === "success" && taskId) {
+      if (requestedAction === "submit") {
         await onSubmitCheck();
       } else {
         await onRunCode();
@@ -110,9 +105,9 @@ const Footer: React.FC<FooterProps> = ({
           <div className="ide-footer-task-actions" role="group" aria-label="Действия с решением">
             <Button
               onPress={() => handleButtonClick("run")}
-              disabled={busy || Boolean(blockedReason) || isSubmitAction}
+              disabled={busy || Boolean(blockedReason)}
               aria-busy={busy && busyAction === "run"}
-              aria-keyshortcuts={onPrimaryAction && !isSubmitAction ? "Control+Enter Meta+Enter" : undefined}
+              aria-keyshortcuts={onPrimaryAction ? "Control+Enter Meta+Enter" : undefined}
               color="success"
               className="ide-footer-primary text-white"
             >
@@ -121,9 +116,8 @@ const Footer: React.FC<FooterProps> = ({
             </Button>
             <Button
               onPress={() => handleButtonClick("submit")}
-              disabled={busy || Boolean(blockedReason) || !isSubmitAction}
+              disabled={busy || Boolean(blockedReason)}
               aria-busy={busy && busyAction === "submit"}
-              aria-keyshortcuts={onPrimaryAction && isSubmitAction ? "Control+Enter Meta+Enter" : undefined}
               color="secondary"
               className="ide-footer-primary ide-footer-submit"
             >

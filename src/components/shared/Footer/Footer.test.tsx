@@ -151,28 +151,27 @@ it('announces verified counters and removes them after execution', () => {
 });
 
 describe("embedded task grading actions", () => {
-  it("keeps both manual actions visible and enables only the action allowed by the gate", async () => {
-    const values = { ...props(), taskId: "590004", taskGradingMode: "manual" as const };
+  it.each(["idle", "success", "error"] as const)("keeps manual actions independent after %s", async status => {
+    const values = { ...props(), status, taskId: "140054", taskGradingMode: "manual" as const };
     const { rerender } = render(<Footer {...values} />);
     const run = screen.getByRole("button", { name: "Запустить" });
     const submit = screen.getByRole("button", { name: "Отправить на проверку" });
     expect(run).toBeEnabled();
-    expect(submit).toBeDisabled();
-    fireEvent.click(submit);
-    expect(values.onSubmitCheck).not.toHaveBeenCalled();
-
-    await act(async () => { fireEvent.click(run); });
-    expect(values.onRunCode).toHaveBeenCalledTimes(1);
-    expect(values.onSubmitCheck).not.toHaveBeenCalled();
-
-    rerender(<Footer {...values} status="success" />);
-    expect(run).toBeDisabled();
     expect(submit).toBeEnabled();
     await act(async () => { fireEvent.click(submit); });
     expect(values.onSubmitCheck).toHaveBeenCalledTimes(1);
+    expect(values.onRunCode).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(run); });
+    expect(values.onRunCode).toHaveBeenCalledTimes(1);
 
-    rerender(<Footer {...values} status="error" />);
-    expect(run).toBeEnabled();
+    const onPrimaryAction = jest.fn().mockResolvedValue(undefined);
+    rerender(<Footer {...values} onPrimaryAction={onPrimaryAction} />);
+    await act(async () => { fireEvent.click(submit); fireEvent.click(run); });
+    expect(onPrimaryAction.mock.calls).toEqual([["submit"]]);
+    await act(async () => { fireEvent.click(run); });
+    expect(onPrimaryAction).toHaveBeenLastCalledWith("run");
+    rerender(<Footer {...values} isRunning />);
+    expect(run).toBeDisabled();
     expect(submit).toBeDisabled();
   });
 

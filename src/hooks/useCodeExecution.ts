@@ -158,7 +158,7 @@ export const useCodeExecution = ({
 			await onSendCheck();
 			return;
 		}
-		if (status === "success" && taskId) {
+		if (status === "success" && taskId && !(isInIframe && embeddedTaskGrading === "manual")) {
 			await onSendCheck();
 			return;
 		}
@@ -328,7 +328,10 @@ export const useCodeExecution = ({
 					setCheckProgress
 				);
 
-				setSubmitMessage(result.status >= 500 ? SERVICE_UNAVAILABLE : result.message);
+				const sqlHint = language === Language.SQL && !result.result
+					? result.message?.match(/Traceback \(most recent call last\):[\s\S]*AssertionError:\s*([^\n]+)\s*$/)?.[1]
+					: undefined;
+				setSubmitMessage(result.status >= 500 ? SERVICE_UNAVAILABLE : sqlHint || result.message);
 				shouldOpenModal = true;
 
 				if (result.result) {

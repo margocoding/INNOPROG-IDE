@@ -221,7 +221,17 @@ describe("useCodeExecution", () => {
     );
   });
 
-  it("runs a SQL task as SQLite with its task fixture", async () => {
+  it("shows the SQL checker hint without the Python harness traceback", async () => {
+    mockedApi.checkTaskAnswer.mockResolvedValue({
+      result: false, status: 200,
+      message: "Traceback (most recent call last):\n File script.py\nAssertionError: Укажите INT",
+    });
+    const { result, callbacks } = setup({ taskId: "140054", language: Language.SQL, isInIframe: true });
+    await act(() => result.current.onSendCheck());
+    expect(callbacks.setSubmitMessage).toHaveBeenCalledWith("Укажите INT");
+  });
+
+  it.each(["idle", "success"])("runs SQL without submitting after %s", async status => {
     mockedApi.runCode.mockResolvedValue({
       result: true,
       output: "",
@@ -230,6 +240,7 @@ describe("useCodeExecution", () => {
     } as any);
     const { result } = setup({
       isInIframe: true,
+      status,
       taskId: "70105",
       language: Language.SQL,
       code: "SELECT item, unit_price * units FROM sales",
