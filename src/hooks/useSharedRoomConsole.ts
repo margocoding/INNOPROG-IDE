@@ -5,7 +5,6 @@ import * as Y from 'yjs';
 import type { ConsoleOutputChunk, ConsoleState } from './useConsoleExecution';
 import type { SqlResult } from '../types/task';
 
-const GUEST_INTRO_KEY = 'innoprog-ide-shared-console-intro';
 export const MAX_SHARED_SQL_BYTES = 512 * 1024;
 export const SHARED_SQL_TOO_LARGE = 'Результат SQL превышает лимит общего запуска. Сократите выборку и запустите её ещё раз.';
 
@@ -90,7 +89,6 @@ export function useSharedRoomConsole(
   shareSelections: boolean,
 ) {
   const [enabled, setEnabled] = useState<boolean>();
-  const [showIntro, setShowIntro] = useState(false);
   const [startedRunId, setStartedRunId] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [run, setRun] = useState<SharedRun | null>(null);
@@ -146,36 +144,6 @@ export function useSharedRoomConsole(
     else socket.emit('room-console', payload);
     return true;
   }, [socket, joined, roomId, telegramId, revision]);
-
-  const sharingAvailable = enabled !== undefined;
-  const guest = /^i\d+$/.test(telegramId);
-  useEffect(() => {
-    if (!joined || !sharingAvailable || !roomId || !telegramId) return;
-    if (guest) {
-      try {
-        setShowIntro(localStorage.getItem(GUEST_INTRO_KEY) !== 'seen');
-      } catch {
-        setShowIntro(true);
-      }
-      return;
-    }
-    let active = true;
-    request<{ ok: boolean; seen: boolean }>('intro', {}, result => {
-      if (active && result?.ok) setShowIntro(!result.seen);
-    });
-    return () => { active = false; };
-  }, [guest, joined, sharingAvailable, request, roomId, telegramId]);
-
-  const dismissIntro = () => {
-    setShowIntro(false);
-    if (guest) {
-      try {
-        localStorage.setItem(GUEST_INTRO_KEY, 'seen');
-      } catch {
-        // The current room still remembers the dismissal until reload.
-      }
-    } else request('intro-ack');
-  };
 
   const applyBatchForm = useCallback((message: BatchFormMessage | null, reset = false) => {
     if (reset) {
@@ -493,7 +461,7 @@ export function useSharedRoomConsole(
   });
 
   return {
-    enabled, saving, toggle, showIntro, dismissIntro, startedRunId, run, isRunning, line, cursors: cursorPositions, start, ownsRun, publish, edit, moveCursor, send,
+    enabled, saving, toggle, startedRunId, run, isRunning, line, cursors: cursorPositions, start, ownsRun, publish, edit, moveCursor, send,
     clearOutput: () => {
       const current = currentRun.current;
       if (current?.snapshot.state === 'detached' || !enabled) {

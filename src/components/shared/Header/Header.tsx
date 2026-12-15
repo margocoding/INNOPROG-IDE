@@ -339,8 +339,7 @@ const Header: React.FC<IProps> = ({
                                   : "text-ide-text-secondary"
                               }`}
                             >
-                              {profileName(member) || member.username ||
-                                `User ${member.telegramId.slice(-4)}`}
+                              {profileName(member) || member.username || member.telegramId}
                             </span>
 
                             {member.telegramId === myTelegramId && (

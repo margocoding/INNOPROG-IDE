@@ -57,6 +57,14 @@ export default function RoomBoard({ roomId, connection, children, standalone }: 
     };
   }, [roomId, enabled, socket, telegramId, standalone]);
 
+  // The room may finish loading the platform profile after the board joins.
+  const me = connection.roomMembers?.find(member => member.telegramId === telegramId);
+  useEffect(() => {
+    if (enabled && !standalone)
+      frame.current?.contentWindow?.postMessage({ type: "ide-board-profile" }, origin);
+  }, [enabled, standalone, me?.username, me?.profile?.first_name,
+      me?.profile?.last_name, me?.profile?.avatar_url]);
+
   useEffect(() => { setExpanded(false); setVisited(false); }, [roomId, enabled, standalone]);
 
   return <>

@@ -2,7 +2,6 @@ import { LessonSelection, RoomLessonState } from '../../../../types/roomLesson';
 import { CodeIcon, TerminalIcon, InputIcon } from '../ConsoleSection/ConsoleIcons';
 import ConsoleSection from '../ConsoleSection/ConsoleSection';
 import { MAX_SHARED_SQL_BYTES, SHARED_SQL_TOO_LARGE, sharedOutputChunks, useSharedRoomConsole, type RunMode, type SharedConsoleSnapshot } from '../../../../hooks/useSharedRoomConsole';
-import SharedConsoleIntro from '../../Room/Settings/SharedConsoleIntro';
 import { useConsoleExecution, CONSOLE_LANGUAGES } from '../../../../hooks/useConsoleExecution';
 import { extractPasteRoomCode } from "../../../../utils/pasteTaskWrappers";
 import { useDisclosure } from "@heroui/react";
@@ -498,7 +497,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     if (
       isRoomLoading || primaryActionPendingRef.current ||
       isRunning || consoleBusy ||
-      isOpen || shared.showIntro ||
+      isOpen ||
       (lesson?.revision && webSocketData?.codeSyncState !== "synchronized") ||
       (taskId &&
         (!taskDataReady || !initialCodeReady || initialCodeLoadFailed))
@@ -553,7 +552,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     isRunning,
     isRoomLoading,
     onModalRunCode,
-    shared.showIntro,
     onSendCheck,
     status,
     taskDataReady,
@@ -567,7 +565,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         !event.altKey && !event.shiftKey;
 
       if (!isRunShortcut || event.isComposing || event.defaultPrevented ||
-          isOpen || shared.showIntro) {
+          isOpen) {
         return;
       }
 
@@ -581,7 +579,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     return () => {
       window.removeEventListener("keydown", handleRunShortcut, true);
     };
-  }, [isOpen, runPrimaryAction, shared.showIntro]);
+  }, [isOpen, runPrimaryAction]);
 
   useEffect(() => {
     if (webSocketData?.language) {
@@ -1121,8 +1119,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         />
       )}
 
-      <SharedConsoleIntro open={shared.showIntro && !isRoomLoading && !isOpen}
-        onDismiss={shared.dismissIntro} />
 
       <SubmitModal
         isOpen={isOpen}

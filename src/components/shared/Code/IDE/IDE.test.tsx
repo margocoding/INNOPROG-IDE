@@ -251,7 +251,7 @@ describe("IDE", () => {
       emit(_event: string, payload: any, reply?: (error: null, result: unknown) => void) {
         request(payload.action);
         if (payload.action === "read") reply?.(null, { ok: true, enabled: true, run });
-        if (payload.action === "intro") reply?.(null, { ok: true, seen: true });
+        expect(payload.action).not.toBe("intro");
         if (payload.action === "start") {
           const id = `batch-run-${++runs}`;
           events.emit("room-console:state", roomEvent(roomBatchRun(id, "connecting")));
@@ -278,7 +278,7 @@ describe("IDE", () => {
       off: events.off.bind(events),
       emit(_event: string, payload: {action: string}, reply?: (error: null, result: unknown) => void) {
         if (payload.action === "read") reply?.(null, { ok: true, enabled: true, run: null });
-        if (payload.action === "intro") reply?.(null, { ok: true, seen: true });
+        expect(payload.action).not.toBe("intro");
         if (payload.action === "start") acknowledge = () => reply?.(null, { ok: false });
       },
       timeout() { return this; },
