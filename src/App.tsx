@@ -1,3 +1,4 @@
+import RoomBoard from "./components/shared/Room/RoomBoard";
 import { LOCAL_PREVIEW } from './utils/localPreview';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -94,18 +95,18 @@ const App = React.memo(() => {
   const webSocketData = useWebSocket(webSocketParams);
 
   return (
-    <>
+    <RoomBoard standalone={!roomId && !searchParams.get("task_id")} roomId={activeRoomId} connection={webSocketData}>
       <Cursor
         myTelegramId={webSocketData.telegramId || telegramId}
         roomId={activeRoomId}
         webSocketData={webSocketData}
       />
       <IDE
-        key={`${activeRoomId || ""}:${webSocketData.lesson?.revision ?? 0}`}
+        key={`${activeRoomId || searchParams.get("task_id") || ""}:${webSocketData.lesson?.revision ?? 0}`}
         webSocketData={webSocketData}
         telegramId={webSocketData.telegramId}
       />
-    </>
+    </RoomBoard>
   );
 });
 

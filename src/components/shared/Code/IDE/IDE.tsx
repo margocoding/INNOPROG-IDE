@@ -143,7 +143,13 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const lesson = webSocketData?.lesson;
   const lessonTask = lesson?.task;
   const [task, setTask] = useState<Task | null>(null);
-  const [code, setCode] = useState<string>("");
+  const standalone = !searchParams.get("task_id") && !searchParams.get("roomId");
+  const [tabDraft] = useState(() => {
+    if (!standalone) return null;
+    try { return sessionStorage.getItem("innoprog:ide:tab-code"); }
+    catch { return null; }
+  });
+  const [code, setCode] = useState<string>(tabDraft ?? "");
   const [output, setOutput] = useState<string>("");
   const [runInputData, setRunInputData] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"editor" | "output">("editor");
@@ -170,8 +176,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     useState(false);
   const loaderTimeoutRef = useRef<number | null>(null);
   const roomStateAppliedRef = useRef<boolean>(false);
-  const wasHtmlModeRef = useRef(false);
-  const wasBashModeRef = useRef(false);
+  const wasHtmlModeRef = useRef(tabDraft !== null);
+  const wasBashModeRef = useRef(tabDraft !== null);
   const announcedReadyKeyRef = useRef("");
   const primaryActionPendingRef = useRef(false);
   const [requestingSharedConsole, setRequestingSharedConsole] = useState(false);
@@ -232,10 +238,10 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     if (!sqliteWorkspace || language !== Language.SQL) return;
     let current = true;
     void sqliteWorkspace.restore().then(source => {
-      if (current && source !== undefined) setCode(previous => previous || source);
+      if (current && tabDraft === null && source !== undefined) setCode(previous => previous || source);
     });
     return () => { current = false; };
-  }, [language, sqliteWorkspace]);
+  }, [language, sqliteWorkspace, tabDraft]);
 
   const joinedFocusSocket = webSocketData?.isJoinedRoom && webSocketData.isConnected && !webSocketData.completed
     ? webSocketData.socket : null;
@@ -1045,11 +1051,14 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       }
 
       setCode(nextCode);
-      if (loadedDraftKey.current === draftKey) {
+      if (standalone) {
+        try { sessionStorage.setItem("innoprog:ide:tab-code", nextCode); }
+        catch { /* The editor remains usable with storage blocked. */ }
+      } else if (loadedDraftKey.current === draftKey) {
         writeTaskCodeDraft(draftKey, nextCode);
       }
     },
-    [draftKey, isAutoBashTemplateActive, isAutoHtmlTemplateActive, isBashMode, isHtmlMode, taskId]
+    [standalone, draftKey, isAutoBashTemplateActive, isAutoHtmlTemplateActive, isBashMode, isHtmlMode, taskId]
   );
 
   const htmlPreviewContent = useMemo(() => {

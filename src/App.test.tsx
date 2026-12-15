@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
 const mockUseWebSocket = jest.fn((_params?: unknown) => ({ telegramId: null }));
@@ -50,4 +50,36 @@ test('offers the authenticated Telegram first name to a room', () => {
   expect(mockUseWebSocket).toHaveBeenCalledWith(expect.objectContaining({
     suggestedUsername: 'Александр',
   }));
+});
+
+test('only an active room gets a board and switching keeps both editors mounted', () => {
+  window.history.pushState({}, '', '/?roomId=lesson');
+  const connection = { telegramId: null, boardRoom: 'lesson', completed: false };
+  mockUseWebSocket.mockReturnValue(connection);
+  const { rerender } = render(<App />);
+  const editor = screen.getByTestId('ide');
+  const board = screen.getByTitle('Доска комнаты');
+  const button = screen.getByRole('button', { name: 'Открыть доску' });
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(editor.parentElement).toHaveAttribute('inert');
+  fireEvent.click(screen.getByRole('button', { name: 'Вернуться к коду' }));
+  expect(screen.getByTestId('ide')).toBe(editor);
+  expect(screen.getByTitle('Доска комнаты')).toBe(board);
+  expect(editor.parentElement).not.toHaveAttribute('inert');
+  connection.completed = true;
+  rerender(<App key="completed" />);
+  expect(screen.queryByTitle('Доска комнаты')).toBeNull();
+});
+
+test('standalone board starts on demand and is absent on task pages', () => {
+  window.history.pushState({}, '', '/?lang=py');
+  const view = render(<App />);
+  expect(screen.queryByTitle('Доска вкладки')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть доску' }));
+  expect(screen.getByTitle('Доска вкладки')).toBeInTheDocument();
+  view.unmount();
+  window.history.pushState({}, '', '/?task_id=42');
+  render(<App />);
+  expect(screen.queryByRole('button', { name: 'Открыть доску' })).toBeNull();
 });

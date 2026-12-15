@@ -441,6 +441,18 @@ describe("IDE", () => {
     expect(mockHandleRunCode).toHaveBeenCalledWith(expect.objectContaining({ inputData: "42" }));
   });
 
+  it("restores free code on reload and keeps it out of rooms", () => {
+    const first = render(<IDE telegramId="123" />);
+    fireEvent.click(screen.getByText("change-code"));
+    first.unmount();
+    const restored = render(<IDE telegramId="123" />);
+    expect(screen.getByTestId("editable-code")).toHaveTextContent("changed");
+    restored.unmount();
+    window.history.replaceState({}, "", "/?roomId=room-a");
+    render(<IDE telegramId="123" />);
+    expect(screen.getByTestId("editable-code")).not.toHaveTextContent("changed");
+  });
+
   it("renders standalone editor, runs actions and remembers resizing", () => {
     render(<IDE telegramId="123" />);
     expect(screen.getByText("header")).toBeInTheDocument();

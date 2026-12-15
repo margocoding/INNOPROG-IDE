@@ -209,6 +209,7 @@ export const useWebSocket = ({
     suggestedUsername,
 }: UseWebSocketProps) => {
     const [isConnected, setIsConnected] = useState<boolean>(false);
+    const [boardRoom, setBoardRoom] = useState<string | null>(null);
     const [isJoinedRoom, setIsJoinedRoom] = useState<boolean>(false);
     const [connectionError, setConnectionError] = useState<string | null>(null);
     const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]);
@@ -1370,6 +1371,7 @@ export const useWebSocket = ({
             }
             joinWithoutSavedIdTriedRef.current = false;
             setCodeEdits([]);
+            setBoardRoom(eventData.boardEnabled ? roomIdRef.current : null);
             setIsJoinedRoom(true);
             setCodeSyncState("joined");
             setConnectionError(null);
@@ -1752,6 +1754,7 @@ export const useWebSocket = ({
             }
             setMyUserColor(getOrAssignUserColor(myTelegramIdRef.current));
         }
+        if (roomChanged) setBoardRoom(null);
         roomIdRef.current = roomId;
         if (roomChanged) {
             roomTokenRef.current = roomToken || "";
@@ -2158,6 +2161,7 @@ export const useWebSocket = ({
 
     return {
         socket: socketRef.current,
+        boardRoom,
         keepRoomConnected,
         isConnected,
         isJoinedRoom,

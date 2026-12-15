@@ -97,3 +97,19 @@ The default is off. Only standalone task links with numeric `task_id` and
 editor, and redirects once on a missing session. Rooms, public execution,
 Telegram and cabinet launches keep their existing entry points. Rebuild with
 the flag off for rollback.
+
+### Доска комнаты
+
+Переключатель появляется после `joined` с `boardEnabled`. Для настройки
+серверов см. раздел «Доска комнаты IDE» в README проекта innoprog-board.
+Для локальной проверки запустите доску с ORIGIN=http://127.0.0.1:18768 и
+PORT=18768, а IDE с IDE_LOCAL_API=1, IDE_LOCAL_ROOM_PORT равным порту
+локального сервиса комнат и PORT=3018 через `npm start -- --host 127.0.0.1`.
+Откройте одну комнату в двух профилях, нарисуйте на доске в первом и проверьте
+во втором, что код остался открыт, а при переходе на доску рисунок виден.
+
+В свободном редакторе без roomId и task_id код и доска восстанавливаются
+при перезагрузке в этой вкладке. Доска загружается при первом открытии.
+Код хранит IDE, рисунки — страница доски в своём sessionStorage.
+В комнате гость видит доску без права записи. Для проверки редактора
+ученика нужна подтверждённая сессия INNOPROG ID.

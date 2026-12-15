@@ -23,6 +23,7 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777,uid=1000,gid=1000
     env_file:
       - /opt/innoprog/apps/innoprog-room-microservice/.env
+      - /opt/innoprog/secrets/ide-board.env
     environment:
       IDE_ROOMS_REDIS_URL: redis://redis:6379
     depends_on:
