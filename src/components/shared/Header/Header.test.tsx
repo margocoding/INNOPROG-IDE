@@ -170,3 +170,17 @@ it("allows only the room owner to edit a guest alias other than their own", () =
   fireEvent.click(screen.getByText("edit-profile"));
   expect(onEditMember).toHaveBeenCalledWith("Other edited", "other");
 });
+
+it("keeps the guest portrait when a pupil chooses a name and prefers verified profiles", () => {
+  const guest = { ...members[0], telegramId: "i123456789", username: undefined,
+    mascot: { name: "Фиолетовый лис", animal: "fox", color: "#9c78ff" } };
+  const header = (member: typeof guest) => <Header roomId="lesson" members={[member]} />;
+  const { rerender } = render(header(guest));
+  expect(screen.getByTitle("Фиолетовый лис").querySelector("img")).toHaveAttribute("src", "/room-animals/fox.svg");
+  expect(screen.queryByText(/i123456789/)).toBeNull();
+  rerender(header({ ...guest, username: "Алиса" }));
+  expect(screen.getByTitle("Алиса").querySelector("img")).toHaveAttribute("src", "/room-animals/fox.svg");
+  rerender(header({ ...guest, mascot: undefined, profile: { first_name: "Анна", last_name: "Мирова" } }));
+  expect(screen.getByText("Анна Мирова")).toBeVisible();
+  expect(screen.queryByAltText("Фиолетовый лис")).toBeNull();
+});

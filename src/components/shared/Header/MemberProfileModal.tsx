@@ -1,7 +1,7 @@
 import React from "react";
 import { Modal, ModalContent, ModalHeader } from "@heroui/react";
 import type { RoomMember } from "../../../hooks/useWebSocket";
-import RoomAvatar, { profileName } from "./RoomAvatar";
+import RoomAvatar, { memberName } from "./RoomAvatar";
 
 interface Props {
   member: RoomMember;
@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function MemberProfileModal({ member, roomId, isOpen, onOpenChange }: Props) {
-  const name = profileName(member) || member.username || member.telegramId;
+  const name = memberName(member);
   const position = member.profile?.position?.trim();
   return (
     <Modal isOpen={isOpen} onOpenChange={onOpenChange} placement="center" size="sm"

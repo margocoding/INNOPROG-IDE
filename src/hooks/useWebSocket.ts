@@ -179,6 +179,7 @@ interface UseWebSocketProps {
 }
 
 export interface RoomMember {
+    mascot?: { name: string; animal: string; color: string };
     profile?: {
         first_name: string | null;
         last_name: string | null;
@@ -256,6 +257,7 @@ export const useWebSocket = ({
     const profileSocket = useRef<string>();
     const socketUrlRef = useRef<string>(socketUrl);
     const myTelegramIdRef = useRef<string>(myTelegramId || "");
+    const mascotColors = useRef(new Map<string, string>());
     const assignedColorsRef = useRef<Map<string, string>>(new Map());
     const hasServerTelegramIdRef = useRef<boolean>(false);
     const hasAuthoritativeRoomTelegramIdRef = useRef<boolean>(false);
@@ -533,6 +535,9 @@ export const useWebSocket = ({
         if (!telegramId) {
             return "#FF6B6B";
         }
+
+        const guestColor = mascotColors.current.get(telegramId);
+        if (guestColor) return guestColor;
 
         if (selfIdsRef.current.has(telegramId)) {
             assignedColorsRef.current.set(telegramId, REFERENCE_BLUE);
@@ -1475,6 +1480,10 @@ export const useWebSocket = ({
         socket.on("members-updated", (eventData) => {
             const members = eventData.members || [];
             const currentTelegramId = myTelegramIdRef.current;
+            mascotColors.current.clear();
+            for (const member of members) {
+                if (member.mascot) mascotColors.current.set(member.telegramId, member.mascot.color);
+            }
             const membersWithSelfFlag = members.map((member: RoomMember) => ({
                 ...member,
                 isYourself: member.telegramId === currentTelegramId,
@@ -1790,6 +1799,7 @@ export const useWebSocket = ({
             isTeacherRef.current = false;
             completedRef.current = false;
             sessionReplacedRef.current = false;
+            mascotColors.current.clear();
             assignedColorsRef.current.clear();
             if (!roomId) {
                 shouldReconnectRef.current = false;

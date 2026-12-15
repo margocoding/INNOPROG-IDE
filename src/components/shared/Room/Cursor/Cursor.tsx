@@ -8,6 +8,7 @@ interface RoomMember {
   online: boolean;
   userColor?: string;
   username?: string;
+  mascot?: { name: string; color: string };
 }
 
 interface CursorData {
@@ -17,6 +18,7 @@ interface CursorData {
   isYourself: boolean;
   username?: string;
   isOffline?: boolean;
+  generated?: boolean;
 }
 
 interface WebSocketData {
@@ -104,9 +106,9 @@ const SingleCursor = React.memo(
     const opacity = cursorData.isOffline ? 0.4 : 1;
 
     const hasUsername = !!cursorData.username;
-    const displayName = cursorData.username || cursorData.telegramId;
+    const displayName = cursorData.username || (/^i\d+$/.test(cursorData.telegramId) ? "Гость" : cursorData.telegramId);
     const truncatedName =
-      displayName.length > 10
+      !cursorData.generated && displayName.length > 10
         ? `${displayName.substring(0, 10)}...`
         : displayName;
 
@@ -265,10 +267,16 @@ const Cursor: React.FC<LiveCursorsProps> = ({
       .map(([id, cursorData]) => {
         if (id === myTelegramId) return null;
 
-        return <SingleCursor key={id} cursorData={cursorData} />;
+        const member = webSocketData.roomMembers?.find(person => person.telegramId === id);
+        return <SingleCursor key={id} cursorData={member?.mascot ? {
+          ...cursorData,
+          username: member.username || member.mascot.name,
+          generated: !member.username,
+          userColor: member.mascot.color,
+        } : cursorData} />;
       })
       .filter(Boolean);
-  }, [cursors, myTelegramId, roomPermissions.studentCursorEnabled]);
+  }, [cursors, myTelegramId, webSocketData.roomMembers, roomPermissions.studentCursorEnabled]);
 
   if (!roomId) return null;
 

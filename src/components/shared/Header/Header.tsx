@@ -12,7 +12,7 @@ import { RoomPermissions } from "../../../types/room";
 import Settings, { type SharedConsoleSetting } from "../Room/Settings/Settings";
 import { RoomMember } from "../../../hooks/useWebSocket";
 import StartFormModal from "../Room/StartFormModal/StartFormModal";
-import RoomAvatar, { profileName } from "./RoomAvatar";
+import RoomAvatar, { memberName } from "./RoomAvatar";
 import MemberProfileModal from "./MemberProfileModal";
 import "./Header.css";
 
@@ -75,7 +75,7 @@ const Header: React.FC<IProps> = ({
   };
 
   const memberAction = (member: RoomMember) => {
-    const name = profileName(member) || member.username || member.telegramId;
+    const name = memberName(member);
     if (!canEdit(member)) return `Открыть профиль — ${name}`;
     return member.telegramId === myTelegramId
       ? "Изменить моё имя в комнате"
@@ -90,9 +90,11 @@ const Header: React.FC<IProps> = ({
       if (a.online !== b.online) {
         return a.online ? -1 : 1;
       }
+      // Keep guest portraits in join order, including after a rename.
+      if (a.mascot || b.mascot) return Number(!!a.mascot) - Number(!!b.mascot);
       // Внутри каждой группы сортируем по имени
-      const nameA = profileName(a) || a.username || a.telegramId;
-      const nameB = profileName(b) || b.username || b.telegramId;
+      const nameA = memberName(a);
+      const nameB = memberName(b);
       return nameA.localeCompare(nameB);
     });
   }, [members]);
@@ -208,7 +210,7 @@ const Header: React.FC<IProps> = ({
                   borderColor: member?.userColor,
                 }}
                 onClick={() => handleMemberClick(member)}
-                title={memberAction(member)}
+                title={member.mascot ? memberName(member) : memberAction(member)}
               >
                 <span
                   className={`room-avatar-face bg-[#444] h-8 w-8 md:h-12 md:w-12 flex items-center justify-center rounded-full text-white text-xs md:text-sm font-medium transition-opacity duration-200 ${
@@ -339,7 +341,7 @@ const Header: React.FC<IProps> = ({
                                   : "text-ide-text-secondary"
                               }`}
                             >
-                              {profileName(member) || member.username || member.telegramId}
+                              {memberName(member)}
                             </span>
 
                             {member.telegramId === myTelegramId && (

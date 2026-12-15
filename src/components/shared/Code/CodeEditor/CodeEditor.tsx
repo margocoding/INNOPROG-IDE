@@ -624,7 +624,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
                           cursor.style.animation = "blink 1s step-end infinite";
 
                           const label = document.createElement("span");
-                          label.textContent = selectionData.username || telegramId;
+                          label.textContent = selectionData.username || (/^i\d+$/.test(telegramId) ? "Гость" : telegramId);
                           label.style.position = "absolute";
                           label.style.top = "-1.5em";
                           label.style.left = "0";
