@@ -151,6 +151,13 @@ it('announces verified counters and removes them after execution', () => {
 });
 
 describe("embedded task grading actions", () => {
+  it("keeps both desktop actions full-width when WebKit recalculates layout on hover", () => {
+    render(<Footer {...props()} desktopTaskMode taskId="140054" taskGradingMode="manual" />);
+    const row = screen.getByRole("group", { name: "Действия с решением" }).parentElement;
+    expect(row).toHaveClass("w-full");
+    expect(row?.className).not.toContain("w-auto");
+  });
+
   it.each(["idle", "success", "error"] as const)("keeps manual actions independent after %s", async status => {
     const values = { ...props(), status, taskId: "140054", taskGradingMode: "manual" as const };
     const { rerender } = render(<Footer {...values} />);
