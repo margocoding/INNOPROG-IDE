@@ -163,10 +163,37 @@
           lateEvents.clear();
         };
 
+        // Old HTML can point to modules removed by a deployment. Retry only
+        // before the editor starts, so an open document is never discarded.
+        const retryKey = "ide-entry-retried";
+        const recoverEntry = (script) => {
+          if (appEntered || script.type !== "module" || !script.src) return;
+          const url = new URL(script.src, window.location.href);
+          if (url.origin !== window.location.origin || !url.pathname.startsWith("/assets/index-")) return;
+          try {
+            if (!window.sessionStorage.getItem(retryKey)) {
+              window.sessionStorage.setItem(retryKey, "1");
+              window.location.reload();
+              return;
+            }
+          } catch {
+            // Without persistent state an automatic retry could loop.
+          }
+          const root = document.getElementById("root");
+          if (!root || root.hasChildNodes()) return;
+          const retry = document.createElement("button");
+          retry.textContent = "Не удалось загрузить редактор. Повторить";
+          retry.onclick = () => window.location.reload();
+          root.appendChild(retry);
+        };
+
         const api = {
           mark(event) {
             if (!["bootstrap", "dom_ready", "app_entry", "render_scheduled"].includes(event)) return;
-            if (event === "app_entry") appEntered = true;
+            if (event === "app_entry") {
+              appEntered = true;
+              try { window.sessionStorage.removeItem(retryKey); } catch {}
+            }
             add(event, now());
           },
         };
@@ -182,6 +209,7 @@
                 failed = true;
                 add("script_failure", now());
                 flush();
+                recoverEntry(target);
               } else if (tag === "link" && String(target.rel || "").toLowerCase() === "stylesheet") {
                 failed = true;
                 add("style_failure", now());
