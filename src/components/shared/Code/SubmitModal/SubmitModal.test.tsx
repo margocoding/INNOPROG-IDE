@@ -120,7 +120,7 @@ describe("SubmitModal", () => {
   it("does not apply while running", () => {
     const state = props({ isRunning: true });
     render(<SubmitModal {...state} />);
-    fireEvent.click(screen.getByText("Запустить"));
+    fireEvent.click(screen.getByText("Запускаем…"));
     expect(state.onApply).not.toHaveBeenCalled();
   });
 

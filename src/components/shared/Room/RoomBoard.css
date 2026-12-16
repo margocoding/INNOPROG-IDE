@@ -23,7 +23,7 @@
   height: 100%;
   display: block;
   border: none;
-  background: white;
+  background: var(--surface);
 }
 .room-board-toggle {
   position: absolute;

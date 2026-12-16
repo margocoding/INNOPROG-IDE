@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -24,20 +25,44 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), {
+      name: "inline-editor-shell",
+      apply: "build",
+      transformIndexHtml: {
+        order: "pre",
+        handler(html) {
+          const css = readFileSync(new URL("./src/boot.css", import.meta.url), "utf8");
+          return html.replace('<link rel="stylesheet" href="/src/boot.css" />', `<style>${css}</style>`);
+        },
+      },
+    }, {
       name: "early-embedded-task",
       apply: "build",
       transformIndexHtml: {
         order: "post",
-        handler(_html, context) {
+        handler(html, context) {
+          // Paint the static skeleton before the editor theme finishes loading.
+          // Keep the blocking link ahead of the deferred React entry execution.
+          const links = html.match(/<link rel="stylesheet"[^>]+>/g) ?? [];
+          for (const link of links) html = html.replace(link, "");
+          html = html.replace("</body>", links.join("\n") + "</body>");
           const entry = Object.values(context.bundle ?? {}).find(
             item => item.type === "chunk" && item.isEntry && item.name === "embedded-task",
           );
           if (!entry) throw new Error("The embedded task startup entry was not emitted");
-          return [{
+          const direct = Object.values(context.bundle ?? {}).find(
+            item => item.type === "chunk" && item.isEntry && item.name === "direct-task",
+          );
+          if (!direct) throw new Error("Missing direct task startup entry");
+          return { html, tags: [{
             tag: "script",
             injectTo: "head-prepend",
             children: `(() => {
-              if (self === top) return;
+              if (self === top) {
+                if (location.search === "?id-return=1" || new URLSearchParams(location.search).has("task_id")) {
+                  import(${JSON.stringify("/" + direct.fileName)}).catch(() => {});
+                }
+                return;
+              }
               const params = new URLSearchParams(location.search);
               const fragment = new URLSearchParams(location.hash.slice(1));
               if (params.has("task_id") && !params.has("roomId") && fragment.has("launch_code") &&
@@ -45,7 +70,7 @@ export default defineConfig(({ mode }) => {
                 import(${JSON.stringify("/" + entry.fileName)}).catch(() => {});
               }
             })();`,
-          }];
+          }] };
         },
       },
     }],
@@ -87,6 +112,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           index: fileURLToPath(new URL("./index.html", import.meta.url)),
+          "direct-task": fileURLToPath(new URL("./src/startDirectTask.ts", import.meta.url)),
           "embedded-task": fileURLToPath(new URL("./src/startEmbeddedTask.ts", import.meta.url)),
         },
         output: {

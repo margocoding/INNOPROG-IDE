@@ -23,7 +23,7 @@ import {
 import { Socket } from "socket.io-client";
 import type * as Y from "yjs";
 import CodeEditorSection from "../CodeEditorSection/CodeEditorSection";
-import Loader from "../../Room/Loader/Loader";
+import Loader, { EditorSkeleton } from "../../Room/Loader/Loader";
 import OutputSection from "../OutputSection/OutputSection";
 import SubmitModal from "../SubmitModal/SubmitModal";
 import TaskDescription from "../TaskDescription/TaskDescription";
@@ -165,6 +165,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const [isInputData, setIsInputData] = useState<boolean>(true);
   const [hasJoinedOnce, setHasJoinedOnce] = useState<boolean>(false);
   const [showBlockingLoader, setShowBlockingLoader] = useState<boolean>(true);
+  const [taskLoadFailed, setTaskLoadFailed] = useState(false);
   const [taskDataReady, setTaskDataReady] = useState<boolean>(false);
   const [initialCodeReady, setInitialCodeReady] = useState<boolean>(false);
   const [initialCodeLoadFailed, setInitialCodeLoadFailed] =
@@ -488,6 +489,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     }
   }, [handleRunCode, onOpen, task?.answers?.length, taskId]);
 
+  const taskPending = Boolean(taskId && !roomId && !taskLoadFailed &&
+    (!taskDataReady || (answer_id && !initialCodeReady && !initialCodeLoadFailed)));
   const isRoomLoading = Boolean(
     roomId && !hasJoinedOnce && showBlockingLoader &&
     (!webSocketData?.isConnected || !webSocketData?.isJoinedRoom)
@@ -674,6 +677,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     let active = true;
 
     const loadTask = async () => {
+      setTaskLoadFailed(false);
       setTaskDataReady(!taskId);
       setTask(null);
       setCurrentAnswer(null);
@@ -692,6 +696,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       } catch (error) {
         if (!active) return;
         console.error("Failed to load task");
+        setTaskLoadFailed(true);
         setTaskDataReady(false);
         if (isEmbeddedApp) {
           postToParent({
@@ -1108,6 +1113,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         workspace?.toggleAttribute("inert", isRoomLoading);
       }}
     >
+      {taskPending && <EditorSkeleton message="Загрузка задания" />}
+      {taskLoadFailed && <div role="alert" className="ide-load-failure">Не удалось загрузить задание. Обновите страницу.</div>}
       {isRoomLoading && (
         <Loader
           message={webSocketData?.connectionError || (
@@ -1149,7 +1156,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           }}
           roomLessonControl={roomId && webSocketData?.isTeacher && !webSocketData.completed &&
             webSocketData.isJoinedRoom && webSocketData.selectLesson ?
-            <Suspense fallback={null}>
+            <Suspense fallback={<span className="lesson-loading" role="status" aria-label="Загрузка списка задач" />}>
               <LessonPicker lightTheme={lightTheme} room={roomId} active={lesson} select={webSocketData.selectLesson} />
             </Suspense> : undefined}
           completedSession={webSocketData?.completed}
@@ -1327,6 +1334,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           hideBusyIndicator={isOpen && submitResult === "no_data"}
           blockedReason={lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
             ? "Синхронизируем редактор"
+            : taskLoadFailed ? "Задание недоступно"
             : taskId && initialCodeLoadFailed
             ? "Решение не загружено"
             : taskId && (!taskDataReady || !initialCodeReady)

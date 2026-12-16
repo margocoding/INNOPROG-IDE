@@ -237,6 +237,7 @@
   width: 100%;
   max-width: 640px;
   height: auto;
+  aspect-ratio: 16 / 9;
   max-height: 260px;
   object-fit: contain;
   object-position: left center;
@@ -353,3 +354,6 @@
 
 .task-markdown-placeholder span:nth-child(2) { width: min(78%, 420px); }
 .task-markdown-placeholder span:last-child { width: min(55%, 300px); }
+
+.task-description-illustration:not(.ready) { background: var(--boot-block); }
+.task-description-illustration.ready { animation: reveal-image 250ms ease-out; }

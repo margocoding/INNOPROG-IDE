@@ -18,6 +18,11 @@ function directClient(search: string) {
   if (/^[1-9]\d*$/.test(params.get("task_id") || "") && /^-?[1-9]\d*$/.test(client)) return client;
 }
 
+export function isPlainDirectTask() {
+  return !LOCAL_PREVIEW && window.self === window.top && !window.Telegram?.WebApp?.initData &&
+    location.pathname === "/" && !location.hash && Boolean(directClient(location.search));
+}
+
 // Guest, room and embedded entry must remain synchronous, even when ID is down.
 export function prepareDirectTask(replace = (url: string) => location.replace(url)) {
   if (process.env.REACT_APP_INNOPROG_ID !== "1" || LOCAL_PREVIEW || window.self !== window.top ||

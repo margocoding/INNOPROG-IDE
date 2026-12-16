@@ -1,6 +1,6 @@
 import axios from "axios";
 import { api, clearPlatformAccessSession } from "./api";
-import { prepareDirectTask } from "./directTaskEntry";
+import { isPlainDirectTask, prepareDirectTask } from "./directTaskEntry";
 
 jest.mock("axios", () => ({ get: jest.fn(), create: jest.fn() }));
 
@@ -96,3 +96,12 @@ it.each([{ expires: 0, search: query }, { expires: Date.now() + 60_000, search: 
     expect(refresh).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
+
+it("limits plain prefetch to unambiguous direct task links", () => {
+  for (const suffix of ["&roomId=room", "&task_id=42", "#launch_code=synthetic", "&telegramId=1"]) {
+    history.replaceState(null, "", "/" + query + suffix);
+    expect(isPlainDirectTask()).toBe(false);
+  }
+  history.replaceState(null, "", "/" + query);
+  expect(isPlainDirectTask()).toBe(true);
+});

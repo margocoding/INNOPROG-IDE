@@ -22,3 +22,7 @@ for (const expectedUtility of [
 }
 assert.ok(css.length > 100_000, "built CSS is unexpectedly small; Tailwind may not have run");
 console.log(`innoprog-ide built CSS contract ok (${css.length} bytes)`);
+assert.ok(html.indexOf(".ide-skeleton") < html.indexOf('<div id="root">') && html.includes(".ide-skeleton"),
+  "the first paint needs inline skeleton styles");
+assert.ok(html.indexOf('<link rel="stylesheet"') > html.indexOf('<div id="root">'),
+  "the editor stylesheet must not hold back the initial skeleton");

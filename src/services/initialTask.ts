@@ -4,6 +4,7 @@ import { resolveParentOrigin } from "../utils/parentMessaging";
 let prefetchedTask: {
   taskId: string;
   clientId: string;
+  cabinet: boolean;
   response: ReturnType<typeof api.getTask>;
 } | undefined;
 let prefetchedCode: {
@@ -31,7 +32,7 @@ export function prefetchEmbeddedTask(): void {
   taskLoadStarted = true;
   const response = api.getTask(taskId, clientId, true);
   void response.catch(() => {});
-  prefetchedTask = { taskId, clientId, response };
+  prefetchedTask = { taskId, clientId, cabinet: true, response };
   if (answerId) {
     const response = api.getSubmitCode(answerId, Number(clientId), Number(taskId));
     void response.catch(() => {});
@@ -39,11 +40,24 @@ export function prefetchEmbeddedTask(): void {
   }
 }
 
+// Reuse only the ordinary protected response for the matching direct URL.
+export function prefetchDirectTask() {
+  if (taskLoadStarted || window.self !== window.top) return;
+  const params = new URLSearchParams(location.search);
+  const taskId = params.get("task_id");
+  const clientId = params.get("client_id");
+  if (!taskId || !clientId || params.has("roomId")) return;
+  taskLoadStarted = true;
+  const response = api.getTask(taskId, clientId);
+  void response.catch(() => {});
+  prefetchedTask = { taskId, clientId, cabinet: false, response };
+}
+
 export function getInitialTask(taskId: string, clientId: string, cabinet: boolean) {
   taskLoadStarted = true;
   const startup = prefetchedTask;
   prefetchedTask = undefined;
-  if (cabinet && startup?.taskId === taskId && startup.clientId === clientId) {
+  if (startup?.cabinet === cabinet && startup.taskId === taskId && startup.clientId === clientId) {
     return startup.response;
   }
   return cabinet ? api.getTask(taskId, clientId, true) : api.getTask(taskId, clientId);

@@ -64,3 +64,29 @@ describe("early task loading", () => {
     expect(api.getSubmitCode).not.toHaveBeenCalled();
   });
 });
+
+describe("direct task startup", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (api.getTask as jest.Mock).mockResolvedValue({ id: 21 });
+    history.replaceState(null, "", "/?task_id=21&client_id=42");
+  });
+  afterEach(() => history.replaceState(null, "", "/"));
+
+  it("uses one request on a verified direct link, without teacher tests", async () => {
+    const { prefetchDirectTask, getInitialTask } = startup();
+    prefetchDirectTask();
+    prefetchDirectTask();
+    await getInitialTask("21", "42", false);
+    expect(api.getTask).toHaveBeenCalledTimes(1);
+    expect(api.getTask).toHaveBeenCalledWith("21", "42");
+  });
+
+  it("does not reuse another account's response", async () => {
+    const { prefetchDirectTask, getInitialTask } = startup();
+    prefetchDirectTask();
+    await getInitialTask("21", "55", false);
+    expect(api.getTask).toHaveBeenLastCalledWith("21", "55");
+    expect(api.getTask).toHaveBeenCalledTimes(2);
+  });
+});

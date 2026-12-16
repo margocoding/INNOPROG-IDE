@@ -112,7 +112,7 @@ const Footer: React.FC<FooterProps> = ({
               className="ide-footer-primary text-white"
             >
               {busy && busyAction === "run" && !hideBusyIndicator && <span className="ide-output-spinner ide-footer-run-spinner shrink-0" aria-hidden="true" />}
-              {blockedReason || (busy && busyAction === "run" ? "Выполняется" : "Запустить")}
+              {blockedReason || (busy && busyAction === "run" ? "Запускаем…" : "Запустить")}
             </Button>
             <Button
               onPress={() => handleButtonClick("submit")}
@@ -122,7 +122,7 @@ const Footer: React.FC<FooterProps> = ({
               className="ide-footer-primary ide-footer-submit"
             >
               {busy && busyAction === "submit" && !hideBusyIndicator && <span className="ide-output-spinner ide-footer-run-spinner shrink-0" aria-hidden="true" />}
-              {busy && busyAction === "submit" ? "Отправляется" : "Отправить на проверку"}
+              {busy && busyAction === "submit" ? "Отправляем…" : "Отправить на проверку"}
             </Button>
           </div>
         ) : (
@@ -159,7 +159,7 @@ const Footer: React.FC<FooterProps> = ({
               />
             </svg>}
           {blockedReason || (busy
-            ? busyAction === "submit" ? "Отправляется" : "Выполняется"
+            ? busyAction === "submit" ? "Отправляем…" : "Запускаем…"
             : isDirectGrading
             ? "Отправить на проверку"
             : isConfigurationSubmit

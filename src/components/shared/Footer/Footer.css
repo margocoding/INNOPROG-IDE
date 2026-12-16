@@ -71,3 +71,12 @@
   width: 100%;
   min-width: 0;
 }
+
+@media (min-width: 768px) {
+  .ide-footer--modes .ide-footer-primary-frame { min-width: 155px; }
+}
+.ide-footer-task-actions .ide-footer-primary[aria-busy=true] {
+  gap: 5px;
+  padding-inline: 4px;
+  font-size: 12px;
+}

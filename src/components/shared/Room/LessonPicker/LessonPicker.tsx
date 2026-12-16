@@ -177,6 +177,10 @@ function PersonalTaskSelect({ choices, value, select, onAction, search, setSearc
   </div>;
 }
 
+function ChoiceSkeleton() {
+  return <div role="status" aria-label="Загрузка задач" className="choice-skeleton"><i /><i /></div>;
+}
+
 function SearchSelect({ label, choices, value, select, busy, placeholder = 'Поиск…' }: {
   label: string;
   choices: Choice[];
@@ -200,7 +204,7 @@ function SearchSelect({ label, choices, value, select, busy, placeholder = 'По
       // Let clicks reach dialog controls. The combobox closes when it loses focus.
       shouldCloseOnInteractOutside: element => !root.current?.closest('.lesson-modal')?.contains(element),
     }}
-    listboxProps={{ emptyContent: busy ? 'Загрузка…' : 'Ничего не найдено' }}
+    listboxProps={{ emptyContent: busy ? <ChoiceSkeleton /> : 'Ничего не найдено' }}
     scrollShadowProps={{ className: 'lesson-list-scroll' }}
   >
     {item => <AutocompleteItem key={item.id} textValue={item.label} description={item.detail}>
@@ -585,7 +589,7 @@ export default function LessonPicker({ room, active, select, lightTheme = false 
               </div>
             </div>
           </div> : <>
-            {tab === 'personal' && !personal.length ? <p>{personalLoading ? 'Загрузка…' : 'Личных задач пока нет'}</p> :
+            {tab === 'personal' && !personal.length ? (personalLoading ? <ChoiceSkeleton /> : <p>Личных задач пока нет</p>) :
               <SearchSelect label="Модуль" choices={pickerModules} value={pickerModuleId} select={chooseModule} />}
             {pickerModuleId && (tab === 'personal' ?
               <PersonalTaskSelect key={pickerModuleId} choices={taskChoices} value={taskId} select={setTaskId}
@@ -602,10 +606,10 @@ export default function LessonPicker({ room, active, select, lightTheme = false 
         <ModalFooter>
           {deleting ? <>
             <Button variant="light" isDisabled={saving} onPress={() => { setDeleting(undefined); setError(''); }}>Отмена</Button>
-            <Button color="danger" isLoading={saving} onPress={remove}>Удалить</Button>
+            <Button color="danger" isDisabled={saving} aria-busy={saving} isLoading={saving} onPress={remove}>{saving ? 'Удаляем…' : 'Удалить'}</Button>
           </> : creating ? <>
             <Button variant="light" isDisabled={saving || importingDescription} onPress={closeForm}>Назад</Button>
-            <Button color="secondary" isLoading={saving} isDisabled={importingDescription || !formatTaskTitle(title) || !description.trim() || !formModuleId || !language} onPress={save}>Сохранить</Button>
+            <Button color="secondary" aria-busy={saving} isLoading={saving} isDisabled={saving || importingDescription || !formatTaskTitle(title) || !description.trim() || !formModuleId || !language} onPress={save}>{saving ? 'Отправляем…' : 'Сохранить'}</Button>
             <button type="button" className="lesson-resize-handle"
               aria-label="Изменить размер окна стрелками" title="Потяните, чтобы изменить размер"
               onPointerDown={event => {
@@ -632,7 +636,7 @@ export default function LessonPicker({ room, active, select, lightTheme = false 
             ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" aria-hidden="true"><path d="m2 12 10-10M7 12l5-5m-1 5 1-1" /></svg></button>
           </> : <>
             {active?.task && <Button variant="bordered" className="lesson-free-editor" isDisabled={saving} onPress={() => void apply({ source: 'free' })}>Свободный редактор</Button>}
-            <Button color="secondary" isLoading={saving} isDisabled={!pickerModuleId || !tasks.some(task => String(task.id) === taskId)} onPress={() => void apply(tab === 'platform' ? { source: 'platform', id: Number(taskId) } : { source: 'personal', id: taskId })}>Открыть в комнате</Button>
+            <Button color="secondary" aria-busy={saving} isLoading={saving} isDisabled={saving || !pickerModuleId || !tasks.some(task => String(task.id) === taskId)} onPress={() => void apply(tab === 'platform' ? { source: 'platform', id: Number(taskId) } : { source: 'personal', id: taskId })}>{saving ? 'Открываем…' : 'Открыть в комнате'}</Button>
           </>}
         </ModalFooter>
       </ModalContent>

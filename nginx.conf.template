@@ -40,6 +40,7 @@ server {
   location /assets/ {
     # Compress immutable build assets only; API and progress streams stay outside
     # this location. Keep negotiation explicit for shared proxy/browser caches.
+    gzip_static on;
     gzip on;
     gzip_vary on;
     gzip_http_version 1.0;

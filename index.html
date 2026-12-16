@@ -14,6 +14,11 @@
         const params = new URLSearchParams(location.search);
         let theme = params.get("theme");
         try {
+          const task = params.has("task_id") && !params.has("roomId");
+          const key = task ? "innoprog-task-panel-width" : "innoprog-editor-width";
+          const saved = parseFloat(localStorage.getItem(key) || "");
+          const width = saved > 0 && saved < 100 ? saved : task ? 38 : 50;
+          document.documentElement.style.setProperty("--boot-column", width + "%");
           if (theme !== "light" && theme !== "dark") theme = localStorage.getItem("innoprog-task-ide-theme");
         } catch {
           // Fall back to the theme provided by the task page.
@@ -30,11 +35,18 @@
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://api.innoprog.ru" crossorigin />
+    <link rel="stylesheet" href="/src/boot.css" />
     <title>INNOPROG IDE - Онлайн редактор кода</title>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" aria-label="Загрузка редактора" class="ide-skeleton">
+        <div aria-hidden="true"><i></i><i></i><i></i></div>
+        <section aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></section>
+        <section aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></section>
+      </div>
+    </div>
     <style>
       input,
       textarea {

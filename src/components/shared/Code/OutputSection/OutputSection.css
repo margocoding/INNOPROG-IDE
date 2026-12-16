@@ -44,7 +44,7 @@
   border: 2px solid currentColor;
   border-inline-end-color: transparent;
   border-radius: 50%;
-  animation: ide-output-spin .7s linear infinite;
+  animation: ide-output-spin .3s linear infinite;
 }
 
 @keyframes ide-output-spin { to { transform: rotate(360deg); } }

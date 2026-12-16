@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import App from "./App";
-import { prepareDirectTask } from "./services/directTaskEntry";
+import { entry } from "./startDirectTask";
 import "./index.css";
 import reportWebVitals from "./reportWebVitals";
 import ErrorBoundary from "./components/shared/ErrorBoundary/ErrorBoundary";
@@ -60,7 +60,6 @@ const renderApp = () => root.render(
   </React.StrictMode>
 );
 
-const entry = prepareDirectTask();
 if (!entry) {
   renderApp();
 } else {
@@ -75,9 +74,9 @@ if (!entry) {
   void entry.then(result => {
     if (result === "ready") renderApp();
     else if (result !== "redirect") root.render(
-      <div role="alert" style={{ color: "white", background: "#1E1F26", padding: 24 }}>
+      <div role="alert" className="ide-start-error">
         {result}
-        <p><a style={{ color: "white" }} href="/">Открыть свободную IDE</a></p>
+        <p><a style={{ color: "inherit" }} href="/">Открыть свободную IDE</a></p>
       </div>
     );
   });

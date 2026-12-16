@@ -176,6 +176,7 @@ jest.mock("../../Footer/Footer", () => ({
 }));
 jest.mock("../../Room/Loader/Loader", () => ({
   __esModule: true,
+  EditorSkeleton: ({ message }: any) => <div role="status">{message}</div>,
   default: ({ message }: any) => <div data-testid="loader">{message}</div>,
 }));
 jest.mock("../../Room/StartFormModal/StartFormModal", () => ({

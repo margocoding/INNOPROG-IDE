@@ -114,7 +114,14 @@ const TaskDescription: React.FC<TaskDescriptionProps> = ({
 						<div className="prose prose-invert max-w-none">
 							{headline && <h2 className="lesson-task-title">{headline}</h2>}
 							{task.illustration && (!lesson || lesson.platformId) && (
-								<img className="task-description-illustration" src={task.illustration.src} alt={task.illustration.alt} />
+								<img
+									key={task.illustration.src}
+									className="task-description-illustration"
+									src={task.illustration.src}
+									alt={task.illustration.alt}
+									decoding="async"
+									onLoad={event => event.currentTarget.classList.add("ready")}
+								/>
 							)}
 							{lesson && !lesson.platformId
 								? lesson.descriptionFormat === "markdown"
