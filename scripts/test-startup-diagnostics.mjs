@@ -197,3 +197,33 @@ for (const completionAtMs of [13000, 18000, 60000]) {
 }
 
 console.log("IDE startup diagnostics bootstrap ok");
+
+{
+  const { window, windowListeners, context } = createHarness();
+  const storage = new Map();
+  window.sessionStorage = {
+    getItem: key => storage.get(key),
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  };
+  let reloads = 0;
+  window.location.reload = () => reloads++;
+  let button;
+  context.document.getElementById = () => ({
+    hasChildNodes: () => !!button,
+    appendChild: child => { button = child; },
+  });
+  context.document.createElement = () => ({});
+  const fail = src => windowListeners.get("error")[0]({ target: { tagName: "SCRIPT", type: "module", src } });
+  fail("https://example.org/assets/index-old.js");
+  fail("/assets/other.js");
+  assert.equal(reloads, 0);
+  fail("/assets/index-old.js");
+  fail("/assets/index-old.js");
+  assert.equal(reloads, 1);
+  assert.match(button.textContent, /Повторить/);
+  window.__ideStartupDiagnostics.mark("app_entry");
+  assert.equal(storage.size, 0);
+  fail("/assets/index-old.js");
+  assert.equal(reloads, 1);
+}
