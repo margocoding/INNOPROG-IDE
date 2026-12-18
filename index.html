@@ -6,12 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="theme-color" content="#1E1F26" />
     <style>
-      html { background: #1E1F26; }
-      html.ide-loading-light { background: #f4f1f8; }
+      html { color-scheme: dark; background: #1E1F26; }
+      html.ide-loading-light { color-scheme: light; background: #f4f1f8; }
     </style>
     <script>
       (() => {
         const params = new URLSearchParams(location.search);
+        const embedded = window.parent !== window &&
+          (params.get("platform") === "app" || params.get("platforma") === "app");
         let theme = params.get("theme");
         try {
           const task = params.has("task_id") && !params.has("roomId");
@@ -19,15 +21,13 @@
           const saved = parseFloat(localStorage.getItem(key) || "");
           const width = saved > 0 && saved < 100 ? saved : task ? 38 : 50;
           document.documentElement.style.setProperty("--boot-column", width + "%");
-          if (theme !== "light" && theme !== "dark") theme = localStorage.getItem("innoprog-task-ide-theme");
+          if (!embedded && theme !== "light" && theme !== "dark") theme = localStorage.getItem("innoprog-task-ide-theme");
         } catch {
           // Fall back to the theme provided by the task page.
         }
-        const fromCabinet = params.get("platform") === "app" || params.get("platforma") === "app";
-        const defaultToLight = fromCabinet && params.has("task_id") && !params.has("roomId");
-        document.documentElement.classList.toggle(
-          "ide-loading-light", theme === "light" || (theme !== "dark" && defaultToLight)
-        );
+        const light = theme === "light" || (theme !== "dark" && !window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+        document.documentElement.classList.toggle("ide-loading-light", light);
+        if (light) document.querySelector('meta[name="theme-color"]').content = "#f4f1f8";
       })();
     </script>
     <meta name="referrer" content="no-referrer" />

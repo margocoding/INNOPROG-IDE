@@ -1,3 +1,4 @@
+import { startEditorTheme, useEditorTheme } from "./utils/editorTheme";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
@@ -25,6 +26,8 @@ declare global {
     };
   }
 }
+
+startEditorTheme();
 
 const root = ReactDOM.createRoot(
   document.getElementById("root") as HTMLElement
@@ -60,17 +63,22 @@ const renderApp = () => root.render(
   </React.StrictMode>
 );
 
-if (!entry) {
-  renderApp();
-} else {
-  root.render(
+function LoginLoader() {
+  const theme = useEditorTheme();
+  return (
     <div className="education-loader" role="status" aria-label="Проверяем вход">
-      <img alt="" className="education-loader__logo" src="/logo-light.png" />
+      <img alt="" className="education-loader__logo" src={theme === "light" ? "/logo-light.png" : "/logo.svg"} />
       <div className="education-loader__bar" aria-hidden="true">
         <div className="education-loader__bar-fill" />
       </div>
     </div>
   );
+}
+
+if (!entry) {
+  renderApp();
+} else {
+  root.render(<LoginLoader />);
   void entry.then(result => {
     if (result === "ready") renderApp();
     else if (result !== "redirect") root.render(

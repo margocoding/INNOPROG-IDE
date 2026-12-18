@@ -75,7 +75,6 @@ html.ide-loading-light .Toastify__close-button--dark {
   animation: request-progress 300ms ease-out both;
 }
 
-html:not(.ide-loading-light) .education-loader__logo { filter: brightness(0) invert(1); }
 .education-loader__bar { background: var(--boot-block); }
 @media (prefers-reduced-motion: reduce) {
   .education-loader__bar-fill { animation: none; }

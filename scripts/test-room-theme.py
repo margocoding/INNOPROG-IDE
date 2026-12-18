@@ -95,9 +95,42 @@ def check(page):
     expect(modal).to_have_css("background-color", "rgb(33, 37, 48)")
 
 
+def check_cabinet(page):
+    parent = "https://app.innoprog.ru"
+    page.route("**/*", fixture)
+    page.add_init_script("localStorage.setItem('innoprog-task-ide-theme', 'light')")
+    page.route(parent + "/", lambda route: route.fulfill(
+        content_type="text/html",
+        body=f'<iframe style="width:100%;height:100%;border:0" src="{ORIGIN}/?platforma=app&theme=dark&parent_origin={parent}"></iframe>',
+    ))
+    page.goto(parent + "/")
+    frame = page.frames[1]
+    editor = frame.locator(".cm-content").first
+    expect(editor).to_be_visible(timeout=15000)
+    expect(frame.locator(".code-theme-button")).to_have_count(0)
+    expect(frame.locator("body")).not_to_have_class("light")
+    editor.click()
+    page.keyboard.insert_text("print(42)")
+    frame.evaluate("""() => {
+      const data = {type:'innoprog:theme', theme:'light', preference:'light'};
+      window.dispatchEvent(new MessageEvent('message', {source: parent, origin:'https://evil.example', data}));
+      window.dispatchEvent(new MessageEvent('message', {source: window, origin:'https://app.innoprog.ru', data}));
+    }""")
+    assert not frame.evaluate("document.body.classList.contains('light')")
+    for theme in ("light", "dark", "light"):
+        page.evaluate("""theme => document.querySelector('iframe').contentWindow.postMessage(
+          {type:'innoprog:theme', theme, preference:'system'}, '%s')""" % ORIGIN, theme)
+        frame.wait_for_function("light => document.body.classList.contains('light') === light",
+                                arg=theme == "light", timeout=5000)
+        assert frame.evaluate("document.documentElement.classList.contains('ide-loading-light')") == (theme == "light")
+        expect(editor).to_contain_text("print(42)")
+        assert frame.evaluate("localStorage.getItem('innoprog-task-ide-theme')") == "light"
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        check_cabinet(browser.new_page(color_scheme="light", permissions=["local-network-access"]))
         for width in (1440, 390):
-            check(browser.new_page(viewport={"width": width, "height": 860}))
+            check(browser.new_page(color_scheme="dark", viewport={"width": width, "height": 860}))
         browser.close()

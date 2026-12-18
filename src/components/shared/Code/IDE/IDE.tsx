@@ -1,3 +1,4 @@
+import { useEditorTheme, setEditorTheme } from "../../../../utils/editorTheme";
 import { LessonSelection, RoomLessonState } from '../../../../types/roomLesson';
 import { CodeIcon, TerminalIcon, InputIcon } from '../ConsoleSection/ConsoleIcons';
 import ConsoleSection from '../ConsoleSection/ConsoleSection';
@@ -127,18 +128,7 @@ const DEFAULT_BASH_TEMPLATE = "#!/bin/bash";
 
 const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [taskTheme, setTaskTheme] = useState<"light" | "dark">(() => {
-    const launchTheme = searchParams.get("theme");
-    if (launchTheme === "light" || launchTheme === "dark") return launchTheme;
-    try {
-      const savedTheme = localStorage.getItem("innoprog-task-ide-theme");
-      if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
-    } catch {
-      // Use the embedding page's preference when iframe storage is blocked.
-    }
-    const fromCabinet = searchParams.get("platform") === "app" || searchParams.get("platforma") === "app";
-    return fromCabinet && searchParams.has("task_id") && !searchParams.has("roomId") ? "light" : "dark";
-  });
+  const taskTheme = useEditorTheme();
   const lesson = webSocketData?.lesson;
   const lessonTask = lesson?.task;
   const [task, setTask] = useState<Task | null>(null);
@@ -256,16 +246,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const lightTheme = taskTheme === "light";
 
   function toggleTaskTheme() {
-    const nextTheme = lightTheme ? "dark" : "light";
-    setTaskTheme(nextTheme);
-    if (isEmbeddedApp && taskId) {
-      postToParent({ source: "innoprog-ide", type: "innoprog:ide-theme", taskId: Number(taskId), theme: nextTheme });
-    }
-    try {
-      localStorage.setItem("innoprog-task-ide-theme", nextTheme);
-    } catch {
-      // The switch still works when the browser blocks persistent storage.
-    }
+    setEditorTheme(lightTheme ? "dark" : "light");
   }
 
   const isHtmlMode = language === Language.HTML;
@@ -312,10 +293,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     (document.referrer === parentOrigin || document.referrer.startsWith(`${parentOrigin}/`));
 
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle("ide-loading-light", lightTheme);
     document.body.classList.toggle("light", lightTheme);
     return () => {
-      document.documentElement.classList.remove("ide-loading-light");
       document.body.classList.remove("light");
     };
   }, [lightTheme]);
@@ -1228,7 +1207,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             <CodeEditorSection
               key={roomId || "standalone"}
               lightTheme={lightTheme}
-              onToggleTheme={toggleTaskTheme}
+              onToggleTheme={isEmbeddedApp ? undefined : toggleTaskTheme}
               code={code}
               setCode={handleCodeChange}
               language={language}
