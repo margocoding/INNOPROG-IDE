@@ -109,3 +109,29 @@ it("queues a fresh cookie check after a slow refresh and only associates the lat
   ]);
   expect(request.mock.calls[2][1].headers.Authorization).toBe("Bearer current");
 });
+
+it("skips unavailable profiles on join and focus, clears a previous account, then accepts a new login", async () => {
+  const sync = async (available: boolean | undefined, recheck = true, post = false) => {
+    request.mockResolvedValueOnce({ ok: true, json: async () => ({
+      access_token: "fixture", ide_room_profile_available: available,
+    }) });
+    if (post) request.mockResolvedValueOnce({ ok: true });
+    await syncRoomProfile("test", "proof", "eligibility", recheck);
+  };
+  await sync(false, false);
+  await sync(false);
+  expect(request.mock.calls.map(([url]) => url)).toEqual(Array(2).fill("https://api.innoprog.ru/platform/session/refresh"));
+
+  await sync(true, true, true);
+  expect(request.mock.calls.at(-1)[1].headers.Authorization).toBe("Bearer fixture");
+  await sync(false, true, true);
+  const clear = request.mock.calls.at(-1)[1];
+  expect(clear.headers.Authorization).toBeUndefined();
+  expect(clear.body).toBe(JSON.stringify({ socketId: "eligibility", clear: true }));
+  await sync(false);
+  expect(request).toHaveBeenCalledTimes(7);
+
+  // Older API releases omit the flag and still validate the bearer themselves.
+  await sync(undefined, true, true);
+  expect(request.mock.calls.at(-1)[1].headers.Authorization).toBe("Bearer fixture");
+});

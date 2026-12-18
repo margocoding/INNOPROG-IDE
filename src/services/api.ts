@@ -66,6 +66,7 @@ function getLocalTaskPreview(taskId: string): Task | null {
 
 let platformAccessToken = "";
 let restoredFromCookie = false;
+let roomProfileAvailable = true;
 let lastProfile: { socketId: string } | undefined;
 let profileCheck = 0;
 let platformSessionPromise: Promise<string> | null = null;
@@ -166,6 +167,7 @@ async function restorePlatformSession(bootstrapTimeoutMs = API_REQUEST_TIMEOUT_M
 		const payload = await response.json();
 		platformAccessToken = String(payload?.access_token || "").trim();
 		restoredFromCookie = !launchCode && !incoming;
+		roomProfileAvailable = payload?.ide_room_profile_available !== false;
 		if (platformAccessToken && (launchCode || incoming)) {
 			clearIncomingCredential();
 		}
@@ -193,6 +195,7 @@ export async function openDirectTaskSession(clientId: string): Promise<"ready" |
 	}
 	platformAccessToken = payload.access_token.trim();
 	restoredFromCookie = true;
+	roomProfileAvailable = payload.ide_room_profile_available !== false;
 	return "ready";
 }
 
@@ -208,9 +211,12 @@ export async function syncRoomProfile(
 	if (["launch_code", "platform_auth", "auth"].some(key => fragment.has(key))) return;
 	try {
 		const check = ++profileCheck;
-		const token = await restorePlatformSession(2000, recheck);
+		const access = await restorePlatformSession(2000, recheck);
 		if (check !== profileCheck) return;
-		if (token && !restoredFromCookie) return;
+		if (access && !restoredFromCookie) return;
+		// A valid session may lack a confirmed profile. Keep task access and
+		// clear any profile previously attached to this socket, as on logout.
+		const token = roomProfileAvailable ? access : "";
 		if (!token && (!recheck || lastProfile?.socketId !== socketId)) return;
 		// A new sign-in on the same socket supersedes a pending logout.
 		if (token) lastProfile = { socketId };
