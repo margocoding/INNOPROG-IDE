@@ -64,7 +64,7 @@ const templates: Record<string, Record<string, string>> = {
     for: loops.replace("int ", "let "),
     function: "function ${name}(${args}) {\n\t${}\n}",
   },
-  sql: { SELECT: "SELECT ${*} FROM ${table} WHERE ${condition};" },
+  sql: { SELECT: "SELECT ${*} FROM ${table} WHERE ${condition};${}" },
 };
 function helpCard(info: string) {
   const dom = document.createElement("div");

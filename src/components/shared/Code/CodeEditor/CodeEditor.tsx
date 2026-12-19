@@ -14,6 +14,7 @@ import {
   indentWithTab,
   insertNewlineAndIndent,
 } from "@codemirror/commands";
+import { finishCompletion } from "./completionKeys";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import {
   foldGutter,
@@ -757,7 +758,11 @@ const CodeEditor: React.FC<IProps> = React.memo(
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const isTouchEditor = isIOS || window.matchMedia?.("(pointer: coarse)").matches;
 
-      const handleEnterBetweenBraces = (view: EditorView) => {
+      const handleEditorEnter = (view: EditorView) => {
+        // iOS beforeinput can bypass the completion keymap. Never replace
+        // a selected placeholder with a newline while a snippet is active.
+        if (isIOS && finishCompletion(view)) return true;
+
         const { state, dispatch } = view;
         const selection = state.selection.main;
 
@@ -819,7 +824,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
                 return false;
               }
 
-              if (handleEnterBetweenBraces(view)) {
+              if (handleEditorEnter(view)) {
                 event.preventDefault();
                 return true;
               }
@@ -839,7 +844,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
               const key = event.key;
 
               if (key === "Enter" || keyCode === 13) {
-                if (handleEnterBetweenBraces(view) || insertNewlineAndIndent(view)) {
+                if (handleEditorEnter(view) || insertNewlineAndIndent(view)) {
                   event.preventDefault();
                   return true;
                 }
@@ -1000,7 +1005,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
             },
             {
               key: "Enter",
-              run: (view) => handleEnterBetweenBraces(view),
+              run: (view) => handleEditorEnter(view),
             },
             ...defaultKeymap,
             ...closeBracketsKeymap,
@@ -1282,7 +1287,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
 
         if (key === "Enter" || keyCode === 13) {
           if (
-            handleEnterBetweenBraces(editor.current) ||
+            handleEditorEnter(editor.current) ||
             insertNewlineAndIndent(editor.current)
           ) {
             event.preventDefault();

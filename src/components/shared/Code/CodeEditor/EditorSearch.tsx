@@ -10,7 +10,7 @@ import { HistoryRoom, RoomVersions } from "./RoomVersions";
 import { typingDiagnostics } from "./typingDiagnostics";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Compartment, EditorState, Prec } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -21,12 +21,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { indentOnInput } from "@codemirror/language";
-import {
-  autocompletion,
-  completionKeymap,
-  completionStatus,
-  acceptCompletion,
-} from "@codemirror/autocomplete";
+import { editorCompletion } from "./completionKeys";
 import {
   searchKeymap,
   openSearchPanel,
@@ -215,26 +210,7 @@ export default function EditorSearch({
               ]
             : [],
         learning(language, true, enabled),
-        enabled
-          ? [
-              autocompletion({
-                activateOnTyping: true,
-                maxRenderedOptions: 40,
-                defaultKeymap: false,
-              }),
-              Prec.highest(
-                keymap.of([
-                  {
-                    key: "Tab",
-                    run: (v) =>
-                      completionStatus(v.state) === "active" &&
-                      acceptCompletion(v),
-                  },
-                  ...completionKeymap,
-                ]),
-              ),
-            ]
-          : [],
+        enabled ? editorCompletion : [],
       ]),
     });
   }, [view, language, canDebug, observing]);
