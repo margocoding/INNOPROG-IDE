@@ -283,7 +283,11 @@ export function DebugPanel({
   } = frame;
   const waiting = isRunning && !!pause;
   const [input, setInput] = useState("");
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => setInput(""), [prompt]);
+  useEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [status, prompt, pause?.line]);
   return (
     <section className="python-debug" style={{ width: width + "%" }}>
       <header>
@@ -413,7 +417,7 @@ export function DebugPanel({
           </>
         )}
       </div>
-      <div className="debug-body">
+      <div className="debug-body" ref={body}>
         <div role="status">{status}</div>
         {ready ? (
           <p>
@@ -423,12 +427,6 @@ export function DebugPanel({
         ) : (
           <>
             {frame.error && <pre className="debug-error">{frame.error}</pre>}
-            <DebugDetails
-              expanded={expanded}
-              toggle={(key) => action("expand", key)}
-              pause={pause ?? undefined}
-              output={frame.output}
-            />
             {prompt !== null && (
               <form
                 onSubmit={(e) => {
@@ -451,6 +449,14 @@ export function DebugPanel({
                   Отправить
                 </button>
               </form>
+            )}
+            {(prompt === null || frame.output) && (
+              <DebugDetails
+                expanded={expanded}
+                toggle={(key) => action("expand", key)}
+                pause={pause ?? undefined}
+                output={frame.output}
+              />
             )}
           </>
         )}

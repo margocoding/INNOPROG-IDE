@@ -155,6 +155,30 @@ export default function EditorSearch({
   const frame = React.useContext(ObservedDebug);
   const observer = useRef(frame);
   observer.current = frame;
+  // Keep the current instruction visible after rotation or a keyboard resize.
+  useEffect(() => {
+    if (!view || (!frame && !launch) || typeof ResizeObserver === "undefined")
+      return;
+    let pending = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => {
+        if (!view.dom.isConnected) return;
+        const decorations = view.state.field(pauseHighlight, false);
+        if (!decorations?.size) return;
+        view.dispatch({
+          effects: EditorView.scrollIntoView(decorations.iter().from, {
+            y: "nearest",
+          }),
+        });
+      });
+    });
+    observer.observe(view.scrollDOM);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(pending);
+    };
+  }, [view, !!frame, !!launch]);
   const observedLine = frame ? (frame.pause?.line ?? 0) : null;
   const observing = observedLine !== null;
   const canDebug = !observing && !!launch && language === "py" && !restricted;
@@ -395,7 +419,7 @@ export default function EditorSearch({
     <>
       {canDebug && (
         <button
-          className="code-file-action-button"
+          className="code-file-action-button debug-launcher"
           type="button"
           aria-label="Отладка Python"
           title="Отладка Python"

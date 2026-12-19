@@ -92,3 +92,18 @@
 @media (prefers-reduced-motion: reduce) {
   .room-board { transition: none; }
 }
+
+/* While debugging, keep the board shortcut out of the step and close controls. */
+@media (max-width: 767px) {
+  .room-code:has(.ide-debug-layout) header.ide-header {
+    padding-right: 52px;
+  }
+  .room-code:has(.ide-debug-layout) + .room-board[data-open=false] .room-board-toggle {
+    top: calc(-100% + 28px);
+    height: 38px;
+    width: 40px;
+  }
+  .room-code:has(.ide-debug-layout) + .room-board[data-open=false] .room-board-arrow {
+    display: none;
+  }
+}

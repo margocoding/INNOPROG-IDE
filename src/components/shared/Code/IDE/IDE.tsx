@@ -1152,7 +1152,21 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     });
   }, [isEmbeddedApp, onClose, taskId]);
 
-  const mobileConsoleNavigation = consoleMode ? <nav className="console-mobile-tabs" aria-label="Панель редактора">
+  const [debugHeight, setDebugHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!debugging || !viewport) return;
+    const resize = () => setDebugHeight(viewport.scale === 1 && viewport.height < window.innerHeight - 80
+      ? Math.floor(viewport.height) : undefined);
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      setDebugHeight(undefined);
+    };
+  }, [debugging]);
+
+  const mobileConsoleNavigation = consoleMode && !debugging ? <nav className="console-mobile-tabs" aria-label="Панель редактора">
     <button type="button" aria-label="Код" title="Код" aria-pressed={activeTab === 'editor'} onClick={() => setActiveTab('editor')}><CodeIcon/><span>Код</span></button>
     <button type="button" aria-label={displayConsole.isRunning ? "Консоль, программа выполняется" : "Консоль"} title="Консоль" aria-pressed={activeTab === 'output'} onClick={() => setActiveTab('output')}><TerminalIcon/><span>{displayConsole.isRunning ? 'Выполняется…' : 'Консоль'}</span></button>
   </nav> : undefined;
@@ -1160,6 +1174,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   return (
     <div
       className={`min-h-[100dvh] h-[100dvh] flex flex-col bg-ide-background text-ide-text-primary overflow-hidden${lightTheme ? " ide-task-light" : ""}`}
+      style={debugging && debugHeight ? { height: debugHeight, minHeight: 0 } : undefined}
       data-host-expanded={isEmbeddedApp && hostExpanded ? "" : undefined}
       ref={(workspace) => {
         workspace?.toggleAttribute("inert", isRoomLoading);

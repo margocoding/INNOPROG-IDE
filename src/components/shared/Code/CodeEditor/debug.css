@@ -148,41 +148,119 @@
 .debug-body > button {
   margin: 0 5px 5px 0;
 }
-@media (max-width: 767px) {
-  .python-debug header {
-    padding-right: 50px;
-  }
-  .debug-actions {
-    padding: 10px 7px;
-    gap: 5px;
-  }
-  .debug-actions button {
-    padding: 6px 7px;
-    font-size: 12px;
-  }
-  .ide-debug-layout > :first-child {
-    height: 52% !important;
-    min-height: 0;
-  }
-  .python-debug {
-    width: 100% !important;
-    flex: 1;
-  }
-}
-@media (min-width: 768px) {
-  .python-debug {
-    margin: 12px 12px 10px 0;
-  }
-}
 
+.debug-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.python-debug {
+  container: debug-pane / inline-size;
+}
 @media (min-width: 768px) {
   .ide-debug-layout .python-debug {
     width: auto !important;
     margin: 12px 12px 12px 0;
   }
-  .debug-body {
-    overflow: auto;
+}
+@media (max-width: 767px) {
+  .ide-debug-layout .code-editor-section {
+    height: 46% !important;
     min-height: 0;
+  }
+  .ide-debug-layout .python-debug {
+    width: auto !important;
+    margin: 0 6px max(6px, env(safe-area-inset-bottom));
+    flex: 1;
+  }
+  .python-debug header {
+    padding: 3px 8px 3px 12px;
+  }
+  .python-debug header button {
+    width: 34px;
+    height: 34px;
+  }
+  .python-debug .debug-actions {
+    padding: 6px;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .debug-body {
+    padding: 10px 12px;
+  }
+  .debug-body h3 {
+    margin: 12px 0 5px;
+  }
+  .debug-body p {
+    margin: 8px 0;
+  }
+  .python-debug .debug-points {
+    padding: 5px 12px;
+  }
+  .python-debug .debug-body form {
+    margin-top: 8px;
+  }
+  .python-debug .debug-body input {
+    font-size: 16px;
+  }
+  .python-debug .debug-tree li > :is(button, div) {
+    padding: 5px 6px;
+  }
+  .python-debug .debug-actions .accent {
+    flex: 1;
+    height: 36px;
+    font-size: 13px;
+    padding: 4px;
+  }
+  .python-debug .debug-actions button.debug-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .ide-debug-layout:has(.debug-body form) .code-editor-section {
+    height: 35% !important;
+  }
+  .python-debug:has(form) .debug-points {
+    display: none;
+  }
+}
+@media (min-width: 600px) and (max-width: 767px) and (orientation: landscape) {
+  .ide-debug-layout.flex {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ide-debug-layout.flex .code-editor-section {
+    height: 100% !important;
+  }
+  .ide-debug-layout .python-debug {
+    margin: 6px 6px 6px 0;
+  }
+  .ide-debug-layout > .resizer {
+    display: none;
+  }
+}
+@container debug-pane (max-width:405px) {
+  .python-debug .debug-actions {
+    gap: 4px;
+    padding: 6px;
+  }
+  .python-debug .debug-actions .accent {
+    font-size: 12px;
+    padding: 4px;
+  }
+}
+@container debug-pane (max-width:335px) {
+  .python-debug .debug-actions {
+    gap: 3px;
+    padding: 5px;
+  }
+  .python-debug .debug-actions button.debug-icon {
+    width: 32px;
+    height: 34px;
+  }
+  .python-debug .debug-actions .accent {
+    height: 34px;
+    padding: 2px;
   }
 }
 .python-debug header,

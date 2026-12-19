@@ -86,3 +86,17 @@
     }
   }
 }
+
+/* Keep file actions together when the editor shares a narrow screen. */
+.code-editor-surface .code-editor-toolbar {
+  container: code-editor-toolbar / inline-size;
+}
+@container code-editor-toolbar (max-width: 352px) {
+  .code-editor-toolbar:has(.debug-launcher) > span {
+    display: none;
+  }
+  .code-editor-toolbar:has(.debug-launcher) .code-editor-toolbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
