@@ -49,7 +49,7 @@ const Header: React.FC<IProps> = ({
   onCompleteSession,
   completedSession,
 }) => {
-  const logo = lightTheme ? "/logo-light.png" : "/logo.svg";
+  const logo = lightTheme ? "/logo-light.svg" : "/logo.svg";
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
   const [selection, setSelection] = React.useState<{ roomId: string; id: string; edit: boolean }>();
   const [showMembersCard, setShowMembersCard] = React.useState<boolean>(false);

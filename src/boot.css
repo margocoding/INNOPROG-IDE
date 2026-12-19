@@ -55,7 +55,7 @@ html.ide-loading-light {
   height: 40px;
   background: url("/logo.svg") left center / contain no-repeat;
 }
-.ide-loading-light .boot-header::before { background-image: url("/logo-light.png"); }
+.ide-loading-light .boot-header::before { background-image: url("/logo-light.svg"); }
 .ide-skeleton .boot-editor, .ide-skeleton .boot-output {
   grid-area: code;
   margin: 16px 0 16px 16px;

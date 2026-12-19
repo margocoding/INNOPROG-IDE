@@ -51,6 +51,16 @@ const members = [
 ] as any;
 
 describe("Header", () => {
+  it("switches the logo with the IDE theme", () => {
+    const { rerender } = render(<Header />);
+    const logo = screen.getByAltText("INNOPROG");
+    expect(logo.getAttribute("src")).toBe("/logo.svg");
+    rerender(<Header lightTheme />);
+    expect(logo.getAttribute("src")).toBe("/logo-light.svg");
+    rerender(<Header lightTheme={false} />);
+    expect(logo.getAttribute("src")).toBe("/logo.svg");
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     Object.defineProperty(navigator, "clipboard", {
