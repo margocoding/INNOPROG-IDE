@@ -1,3 +1,4 @@
+import { blockIndent, goOpeningBrace } from "./blockIndent";
 import { python } from "@codemirror/lang-python";
 import { StreamLanguage } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
@@ -23,7 +24,7 @@ const optionalLanguages: Record<string, () => Promise<Extension>> = {
   xml: () => import("@codemirror/lang-xml").then((m) => m.xml()),
   rust: () => import("@codemirror/lang-rust").then((m) => m.rust()),
   php: () => import("@codemirror/lang-php").then((m) => m.php()),
-  go: () => import("@codemirror/lang-go").then((m) => m.go()),
+  go: () => import("@codemirror/lang-go").then((m) => [m.go(), goOpeningBrace]),
   [Language.JS]: () =>
     import("@codemirror/lang-javascript").then((m) => m.javascript()),
   [Language.BASH]: () =>
@@ -63,6 +64,9 @@ export function editorLanguage(
     return python();
 
   return optionalLanguages[language]().then((extension) => {
+    if (["cpp", "java", "js", "php", "rust", "go"].includes(language)) {
+      extension = [extension, blockIndent];
+    }
     loaded.set(language, extension);
     return extension;
   });
