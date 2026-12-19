@@ -86,3 +86,33 @@ it("restores edits without a run across task visits and keeps each account's dra
   returned.unmount();
   await openTask(123, 10006, "return-blank", "");
 });
+
+it("opens the debugger on the learner's Python code without injecting tests", async () => {
+  (api.getTask as jest.Mock).mockResolvedValue({
+    id: 10006, task_type: "code", has_public_example: false,
+    tests: [{ input: "secret-input", output: "secret-output" }],
+    teacher_tests: [{ number: 2, append_code: "secret-test" }],
+  });
+  (api.getSubmitCode as jest.Mock).mockResolvedValue({status:"success",code:"print(15)"});
+  const {container, findByLabelText, getByLabelText} = render(<IDE telegramId="123" />);
+  const button = await findByLabelText("Отладка Python");
+  expect(documentCode(container)).toBe("print(15)");
+  act(() => button.click());
+  expect(container.querySelector(".ide-task-debug .python-debug")).toBeTruthy();
+  act(() => getByLabelText("Закрыть отладку").click());
+  expect(container.querySelector(".python-debug")).toBeNull();
+  expect(documentCode(container)).toBe("print(15)");
+});
+
+it.each([
+  ["exam", "&mode=exam", {task_type:"code"}],
+  ["file task", "", {task_type:"code", input_file:{name:"data.csv"}}],
+  ["protected code", "", {task_type:"paste", answers:[{code_before:"def f():\n",code_after:"\nf()"}]}],
+])("does not enable debugging for %s", async (_, query, task) => {
+  window.history.replaceState({}, "", window.location.search + query);
+  (api.getTask as jest.Mock).mockResolvedValue({id:10006,...task});
+  (api.getSubmitCode as jest.Mock).mockResolvedValue({status:"success",code:"print(15)"});
+  const {container, queryByLabelText} = render(<IDE telegramId="123" />);
+  await waitFor(() => expect(documentCode(container)).toContain("print(15)"));
+  expect(queryByLabelText("Отладка Python")).toBeNull();
+});

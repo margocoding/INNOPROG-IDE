@@ -528,12 +528,24 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   );
 
   const [debugView, setDebugView] = useState<EditorView>();
-  const debugAvailable = language === "py" && !taskId && !desktopTaskMode;
+  // Debug only the visible editor document. No answers, tests, or task files
+  // are sent to the interactive runner. EditorSearch also rejects protected
+  // wrappers and read-only views before installing the breakpoint handlers.
+  const taskReadyForDebug = !taskId || (
+    task?.id === Number(taskId) && taskDataReady && initialCodeReady &&
+    !taskLoadFailed && !initialCodeLoadFailed && !task.input_file &&
+    !searchParams.has("exam_id") && searchParams.get("mode") !== "exam" &&
+    searchParams.get("exam") !== "1"
+  );
+  const debugAvailable = language === Language.PY && taskReadyForDebug &&
+    (!roomId || Boolean(joinedFocusSocket && !webSocketData?.isSessionReplaced));
+  const canLaunchDebug = debugAvailable && (!roomId ||
+    webSocketData?.isTeacher || webSocketData?.roomPermissions.studentEditCodeEnabled);
   const broadcastDebug = debugAvailable && shared.enabled && joinedFocusSocket
     ? shared.publishDebug : undefined;
   const observedDebug = debugAvailable && shared.enabled && joinedFocusSocket && shared.debug?.owner !== joinedFocusSocket.id &&
     shared.debug && shared.debug.source === sourceKey(code) ? shared.debug : null;
-  const debugging = debugAvailable && (!!debugView || !!observedDebug);
+  const debugging = (!!canLaunchDebug && !!debugView) || !!observedDebug;
   const followingDebug = !!observedDebug;
   useEffect(() => {
     if (followingDebug) {
@@ -541,7 +553,9 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       setDebugView(undefined);
     }
   }, [followingDebug]);
-  useEffect(() => setDebugView(undefined), [language, roomId, taskId, lesson?.revision]);
+  useEffect(() => setDebugView(undefined), [
+    language, roomId, taskId, lesson?.revision, answer_id, userId, canLaunchDebug,
+  ]);
   const runPrimaryAction = useCallback(async (requested?: ExecutionAction) => {
     if (
       isRoomLoading || primaryActionPendingRef.current ||
@@ -1250,7 +1264,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
         }}
         className={`flex-1 min-h-0 overflow-hidden ${
           desktopTaskMode ? "flex flex-col ide-task-workspace" : "flex flex-col"
-        } ${roomFocus.picking ? "room-focus-picking" : ""}`}
+        } ${desktopTaskMode && debugging ? "ide-task-debug" : ""} ${roomFocus.picking ? "room-focus-picking" : ""}`}
         style={desktopTaskMode ? { "--ide-task-width": `${taskPanelWidth}%` } as React.CSSProperties : undefined}
         data-testid={desktopTaskMode ? "desktop-task-workspace" : undefined}
       >
@@ -1280,7 +1294,9 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           <div
             className={`h-full flex flex-col ${
               desktopTaskMode
-                ? consoleMode && activeTab === "output"
+                ? debugging
+                  ? "ide-debug-layout desktop-task-console-layout"
+                  : consoleMode && activeTab === "output"
                   ? "desktop-task-console-layout"
                   : desktopOutputLayout
                     ? `desktop-task-output-layout ${desktopOutputCollapsed ? "desktop-task-output-collapsed" : ""}`
@@ -1293,8 +1309,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             } as React.CSSProperties : undefined}
           >
             <ObservedDebug.Provider value={observedDebug ? {...observedDebug,command:shared.controlDebug}:null}>
-            <DebugLauncher.Provider value={debugAvailable ? view => {
-              if (isRunning || consoleBusy) return;
+            <DebugLauncher.Provider value={canLaunchDebug ? view => {
+              if (isRunning || consoleBusy || isOpen || view.state.readOnly) return;
               setActiveTab("editor");
               setDebugView(prev => prev === view ? undefined : view);
             } : null}>
@@ -1302,11 +1318,11 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             <CodeEditorSection
               standalone={standaloneEditor}
               issue={problem}
-              scope={JSON.stringify([roomId, taskId, answer_id, lesson?.revision])}
-              key={roomId || "standalone"}
+              scope={JSON.stringify([roomId, taskId, answer_id, lesson?.revision, draftKey])}
+              key={roomId || draftKey || "standalone"}
               lightTheme={lightTheme}
               onToggleTheme={isEmbeddedApp ? undefined : toggleTaskTheme}
-              code={code}
+              code={draftKey && loadedDraftKey.current !== draftKey ? "" : code}
               setCode={handleCodeChange}
               language={language}
               currentAnswer={currentAnswer}
@@ -1316,13 +1332,13 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               activeTab={activeTab}
               webSocketData={memoizedWebSocketData}
               handleLanguageChange={handleLanguageChange}
-              languageLocked={Boolean(configurationLanguage) || consoleBusy}
+              languageLocked={Boolean(configurationLanguage) || consoleBusy || debugging}
               fileName={configurationFileName}
               width={editorWidth}
               desktopStackedPane={desktopTaskMode}
               desktopPaneSize={
-                desktopTaskMode && activeTab === "output"
-                  ? desktopEditorHeight ?? (outputImages?.length ? 45 : 58)
+                desktopTaskMode && (debugging || activeTab === "output")
+                  ? desktopEditorHeight ?? (debugging || outputImages?.length ? 45 : 58)
                   : 100
               }
               collaborativeCodeSeed={
@@ -1338,7 +1354,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             </DebugLauncher.Provider>
             </ObservedDebug.Provider>
 
-            {desktopTaskMode && activeTab === "output" ? (
+            {desktopTaskMode && (debugging || activeTab === "output") ? (
               <Resizer
                 onResize={handleDesktopEditorResize}
                 minSize={30}

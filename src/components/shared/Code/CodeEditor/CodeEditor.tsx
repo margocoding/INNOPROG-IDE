@@ -959,6 +959,13 @@ const CodeEditor: React.FC<IProps> = React.memo(
         },
       });
 
+      // In an individual task, protected wrappers can appear before the saved
+      // answer. Yjs must start from the same document as CodeMirror or the
+      // replacement of those wrappers will address missing Y.Text positions.
+      if (!isWebSocketRef.current && ytext && !ytext.length && initialDoc) {
+        ytext.insert(0, initialDoc);
+      }
+
       const state = EditorState.create({
         doc: initialDoc,
         extensions: [
