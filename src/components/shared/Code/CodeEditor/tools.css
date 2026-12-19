@@ -176,9 +176,6 @@
   color: inherit;
   background: #8882;
 }
-.code-editor-surface .cm-matchingBracket {
-  outline: 1px solid #9c78ff;
-}
 @media (max-width: 500px) {
   .ide-history section {
     padding: 14px;

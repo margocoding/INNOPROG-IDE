@@ -20,7 +20,7 @@ import {
   drawSelection,
   lineNumbers,
 } from "@codemirror/view";
-import { bracketMatching, indentOnInput } from "@codemirror/language";
+import { indentOnInput } from "@codemirror/language";
 import {
   autocompletion,
   completionKeymap,
@@ -62,7 +62,6 @@ export const baseTools = [
   sqlSlot.of([]),
   pythonSlot.of([]),
   jsonSlot.of([]),
-  bracketMatching(),
   indentOnInput(),
   highlightSpecialChars({ addSpecialChars: /[\u00a0\u202f\ufeff]/g }),
   search({ top: true, literal: true, createPanel: searchPanel }),
