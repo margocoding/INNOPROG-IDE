@@ -483,6 +483,9 @@ export default function EditorSearch({
           <section>
             <header>
               <strong>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" />
+                </svg>
                 {comparison
                   ? "Изменения с " + comparison.before.time
                   : "Версии кода"}
@@ -492,7 +495,9 @@ export default function EditorSearch({
                 aria-label="Закрыть"
                 onClick={() => dialog.current?.close()}
               >
-                ✕
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M6 18 18 6" />
+                </svg>
               </button>
             </header>
             {historyOpen && inRoom && (
@@ -516,7 +521,12 @@ export default function EditorSearch({
                   language={language}
                   light={light}
                 />
-                <button onClick={() => compare(undefined)}>← К версиям</button>
+                <button type="button" className="ide-history-back" onClick={() => compare(undefined)}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M20 12H4m7-7-7 7 7 7" />
+                  </svg>
+                  К версиям
+                </button>
               </>
             ) : inRoom ? null : (
               <>
@@ -532,8 +542,11 @@ export default function EditorSearch({
                         })
                       }
                     >
-                      {v.time} <small>{v.code.trim().slice(0, 24)}</small>{" "}
-                      Сравнить ↗
+                      <span className="ide-version-date">
+                        {v.time}
+                        <small>{v.code.trim().slice(0, 24)}</small>
+                      </span>
+                      <span className="ide-version-action">Сравнить</span>
                     </button>
                   ))}
                 {!versions.some((v) => v.code !== now) && (

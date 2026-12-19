@@ -81,7 +81,12 @@
 .python-debug header button {
   border: none;
   font-size: 21px;
-  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
 }
 .python-debug button.accent {
   background: #9c78ff;
@@ -175,10 +180,6 @@
   }
   .python-debug header {
     padding: 3px 8px 3px 12px;
-  }
-  .python-debug header button {
-    width: 34px;
-    height: 34px;
   }
   .python-debug .debug-actions {
     padding: 6px;

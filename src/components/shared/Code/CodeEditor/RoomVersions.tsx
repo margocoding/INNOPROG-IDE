@@ -100,7 +100,7 @@ export function RoomVersions({
               {entry.language.toUpperCase()} / строк {entry.lines}
             </small>
           </span>
-          <span>Сравнить ↗</span>
+          <span className="ide-version-action">Сравнить</span>
         </button>
       ))}
       {busy && <small role="status">Загружаем версии…</small>}

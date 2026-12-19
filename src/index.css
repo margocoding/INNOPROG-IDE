@@ -79,3 +79,15 @@ html.ide-loading-light .Toastify__close-button--dark {
 @media (prefers-reduced-motion: reduce) {
   .education-loader__bar-fill { animation: none; }
 }
+
+/* Keep icon-only dismiss controls circular regardless of inherited line height. */
+[role="dialog"] button[aria-label="Close"].rounded-full,
+.Toastify__close-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
