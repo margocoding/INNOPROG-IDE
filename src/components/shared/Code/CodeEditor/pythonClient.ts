@@ -1,4 +1,4 @@
-import { functionReferences } from "./functionReferences";
+import { functionReferences, styleReferenceList } from "./functionReferences";
 import {
   LSPClient,
   serverDiagnostics,
@@ -22,6 +22,7 @@ export function connect(
   restricted: boolean,
 ) {
   const worker = new Worker(url);
+  view.dom.addEventListener("focusin", styleReferenceList);
   const handlers = new Set<(s: string) => void>();
   const client = new LSPClient({
     rootUri: "file:///project",
@@ -127,6 +128,7 @@ export function connect(
     .catch(fail);
   return () => {
     active = false;
+    view.dom.removeEventListener("focusin", styleReferenceList);
     if (view.dom.isConnected) {
       view.dispatch({ effects: slot.reconfigure([]) });
       view.dispatch(setDiagnostics(view.state, []));

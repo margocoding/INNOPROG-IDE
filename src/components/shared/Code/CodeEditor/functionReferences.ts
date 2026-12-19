@@ -89,3 +89,39 @@ export const functionReferences = [
     },
   }),
 ];
+
+// The LSP list focuses itself on mount. Keep its mapped locations and navigation
+// handlers, but replace the single virtual file heading with a result count.
+export function styleReferenceList(event: FocusEvent) {
+  const list = event.target;
+  if (
+    !(list instanceof HTMLElement) ||
+    !list.matches(".cm-lsp-reference-panel")
+  )
+    return;
+  const header = list.querySelector<HTMLElement>(".cm-lsp-reference-file");
+  const wrapper = list.parentElement;
+  if (!header || !wrapper) return;
+
+  const numbers = list.querySelectorAll<HTMLElement>(".cm-lsp-reference-line");
+  const count = document.createElement("span");
+  count.textContent = String(numbers.length);
+  header.textContent = list.getAttribute("aria-label");
+  header.append(count);
+  wrapper.prepend(header);
+  for (const number of numbers) {
+    number.textContent = number.textContent?.trim().replace(/:$/, "") ?? "";
+  }
+
+  list.addEventListener("keydown", (e) => {
+    if (
+      ["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(
+        e.key,
+      )
+    ) {
+      list
+        .querySelector('[aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  });
+}

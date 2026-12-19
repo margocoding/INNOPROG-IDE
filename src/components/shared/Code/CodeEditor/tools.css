@@ -135,10 +135,10 @@
   }
 }
 .code-editor-surface .cm-panels-top:has(.ide-search),
-.code-editor-surface .cm-panels-bottom:has(.cm-goto-line) {
+.code-editor-surface .cm-panels-bottom:has(.cm-goto-line, .cm-lsp-reference-panel) {
   border: 0;
 }
-.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line) {
+.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, :has(> .cm-lsp-reference-panel)) {
   --edge: #ffffff26;
   --input: #161921;
   --muted: #b3b9c9;
@@ -151,7 +151,7 @@
     sans-serif;
   container-type: inline-size;
 }
-.ide-task-light .code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line) {
+.ide-task-light .code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, :has(> .cm-lsp-reference-panel)) {
   --edge: #dedbe9;
   --input: #fff;
   --muted: #6b6581;
@@ -202,14 +202,16 @@
   font: inherit;
   font-weight: 600;
 }
-.code-editor-surface .cm-goto-line .cm-dialog-close {
+.code-editor-surface .cm-goto-line .cm-dialog-close,
+.code-editor-surface .cm-lsp-reference-panel + .cm-dialog-close {
   width: 32px;
   padding: 0;
   background: transparent;
   color: var(--muted);
   font: 20px/1 system-ui, sans-serif;
 }
-.code-editor-surface .cm-goto-line .cm-dialog-close:hover {
+.code-editor-surface .cm-goto-line .cm-dialog-close:hover,
+.code-editor-surface .cm-lsp-reference-panel + .cm-dialog-close:hover {
   background: #9c78ff20;
   color: inherit;
 }
@@ -603,4 +605,72 @@
 .ide-version-date {
   display: grid;
   font-variant-numeric: tabular-nums;
+}
+
+.code-editor-surface .cm-panel:has(> .cm-lsp-reference-panel) {
+  position: relative;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--edge);
+  border-bottom: 0;
+}
+.code-editor-surface .cm-lsp-reference-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 36px 0 8px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.code-editor-surface .cm-lsp-reference-file span {
+  padding: 1px 7px;
+  border-radius: 12px;
+  color: #fff;
+  background: #9c78ff;
+  font-size: 12px;
+}
+.code-editor-surface .cm-lsp-reference-panel + .cm-dialog-close {
+  top: 6px;
+  right: 8px;
+  height: 32px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.code-editor-surface .cm-panel .cm-lsp-reference-panel {
+  outline: none;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: var(--input);
+  max-height: min(28dvh, 174px);
+  font: 13px/1.5 ui-monospace, Menlo, monospace;
+  white-space: normal;
+}
+.code-editor-surface .cm-lsp-reference-panel .cm-lsp-reference {
+  padding: 6px 12px 6px 48px;
+  position: relative;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code-editor-surface .cm-lsp-reference-panel .cm-lsp-reference:hover {
+  background: #9c78ff15;
+}
+.code-editor-surface .cm-panel .cm-lsp-reference-panel .cm-lsp-reference[aria-selected] {
+  background: #9c78ff24;
+  box-shadow: inset 3px 0 #9c78ff;
+}
+.code-editor-surface .cm-lsp-reference-panel .cm-lsp-reference-line {
+  position: absolute;
+  left: 3px;
+  width: 36px;
+  text-align: center;
+  color: var(--muted);
+  opacity: 1;
+  font-size: 12px;
+  border-right: 1px solid var(--edge);
+}
+.code-editor-surface .cm-lsp-reference strong {
+  font-weight: 700;
+  border-bottom: 1px solid #9c78ff;
 }
