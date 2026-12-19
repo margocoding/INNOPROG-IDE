@@ -8,6 +8,20 @@ export class SqliteWorkspace {
   private writes = Promise.resolve();
   private readSelection?: () => string;
 
+  private listeners = new Set<() => void>();
+
+  watchSchema(notify: () => void) {
+    this.listeners.add(notify);
+    return () => { this.listeners.delete(notify); };
+  }
+
+  async schema() {
+    await this.restore();
+    if (!this.snapshot) return {};
+    const { runWorker } = await import("./sqliteWorkspaceClient");
+    return runWorker("schema", { database: this.snapshot.database }, 4000);
+  }
+
   get hasDatabase() {
     return this.snapshot !== undefined;
   }
@@ -41,6 +55,7 @@ export class SqliteWorkspace {
         }
       }
       this.snapshot = snapshot;
+      this.listeners.forEach(notify => notify());
     });
     this.writes = write.catch(() => {});
     return write;

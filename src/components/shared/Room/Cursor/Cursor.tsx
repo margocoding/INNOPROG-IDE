@@ -103,6 +103,9 @@ const SingleCursor = React.memo(
     const pixelX = editorRect.left + cursorData.position[0] * editorRect.width;
     const pixelY = editorRect.top + cursorData.position[1] * editorRect.height;
 
+    // A remote pointer must not cover the local line numbers or folding controls.
+    const gutter = document.querySelector(".code-editor-surface .cm-gutters")?.getBoundingClientRect();
+    if (gutter && pixelX <= gutter.right + 2) return null;
     const opacity = cursorData.isOffline ? 0.4 : 1;
 
     const hasUsername = !!cursorData.username;
@@ -117,6 +120,7 @@ const SingleCursor = React.memo(
     return (
       <div
         className="live-cursor"
+        key={cursorData.position.join(":")}
         style={
           {
             position: "fixed",

@@ -1,4 +1,6 @@
 import "./CodeFileActions.css";
+import EditorTools, {toolsSlot, baseTools} from "./EditorTools";
+import {formats,editOnly} from "./editorLanguage";
 import { editorLanguage } from "./editorLanguage";
 import { roomFocusLineField } from "../IDE/useRoomFocus";
 import { missingWrapperInsertions } from "../../../../utils/pasteTaskWrappers";
@@ -53,6 +55,9 @@ import {
 import { lightEditorTheme } from "./lightEditorTheme";
 
 interface IProps {
+  roomSocket?:import("socket.io-client").Socket|null; standalone?:boolean;
+  issue?:import("./diagnostics").Issue;
+  scope?:string;
   lightTheme?: boolean;
   onToggleTheme?: () => void;
   value: string;
@@ -114,7 +119,7 @@ const fileExtensionByLanguage: Record<string, string> = {
   [Language.SQL]: "sql",
   [Language.DART]: "dart",
   [Language.DOCKERFILE]: "Dockerfile",
-  [Language.YAML]: "yaml",
+  rust:"rs", [Language.YAML]: "yaml",
 };
 
 const selectionHighlightField = StateField.define<DecorationSet>({
@@ -233,7 +238,7 @@ function createIndentGuides(state: EditorState): DecorationSet {
 
 const CodeEditor: React.FC<IProps> = React.memo(
   ({
-    lightTheme = false,
+    roomSocket, standalone, issue, scope, lightTheme = false,
     onToggleTheme,
     value,
     onChange,
@@ -263,6 +268,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
     myTelegramId,
   }) => {
     const editor = useRef<EditorView>();
+    const [activeView,setActiveView]=useState<EditorView>();
     const [themeCompartment] = useState(() => new Compartment());
     const lightThemeRef = useRef(lightTheme);
     const editorContainer = useRef<HTMLDivElement>(null);
@@ -748,7 +754,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
         const { state, dispatch } = view;
         const selection = state.selection.main;
 
-        if (!selection.empty) {
+        if (state.selection.ranges.length > 1 || !selection.empty) {
           return false;
         }
 
@@ -788,6 +794,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
               insert: insertText,
             },
           ],
+          userEvent: "input",
           selection: { anchor: newCursorPos, head: newCursorPos },
         });
 
@@ -898,7 +905,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
         const { state } = view;
         const selection = state.selection.main;
 
-        if (selection.empty) {
+        if (state.selection.ranges.length > 1 || selection.empty) {
           return false;
         }
 
@@ -949,20 +956,26 @@ const CodeEditor: React.FC<IProps> = React.memo(
         doc: initialDoc,
         extensions: [
           EditorState.transactionFilter.of((transaction) => {
-            if (!ensureCollaborativeWrappers || !isWebSocketRef.current ||
+            if ((!codeBefore && !codeAfter) ||
                 !transaction.docChanged || !transaction.annotation(Transaction.userEvent)) return transaction;
-            const previous = transaction.startState.doc.toString();
-            const next = transaction.newDoc.toString();
-            // Restored rooms may still lack one block. Protect each block as
-            // soon as it exists, while allowing synchronization and migration.
-            if ((codeBefore && previous.startsWith(codeBefore) && !next.startsWith(codeBefore)) ||
-                (codeAfter && previous.endsWith(codeAfter) && !next.endsWith(codeAfter))) return [];
-            return transaction;
+            // Only already present template blocks are protected. Unannotated
+            // Yjs reconciliation and template migration must still pass.
+            const doc = transaction.startState.doc;
+            const start = codeBefore && doc.sliceString(0,codeBefore.length) === codeBefore ? codeBefore.length : 0;
+            const end = codeAfter && doc.sliceString(Math.max(0,doc.length-codeAfter.length)) === codeAfter ? doc.length-codeAfter.length : doc.length;
+            let blocked = false;
+            const editable: {from:number;to:number;insert:string}[] = [];
+            transaction.changes.iterChanges((from,to,_a,_b,insert)=>{
+              if(from<start || to>end) blocked=true;
+              else if(transaction.isUserEvent("input.replace.all")) editable.push({from,to,insert:insert.toString()});
+            });
+            if (!blocked) return transaction;
+            return editable.length ? {changes:editable,userEvent:"input.replace.all"} : [];
           }),
           yCollab(ydoc.getText("codemirror"), awareness),
           languageCompartment.of(languageSupport instanceof Promise ? [] : languageSupport),
           themeCompartment.of(lightThemeRef.current ? lightEditorTheme : oneDark),
-          closeBrackets(),
+          baseTools, toolsSlot.of([]), closeBrackets(),
           indentGuidesField,
           keymap.of([
             ...yUndoManagerKeymap,
@@ -1049,8 +1062,9 @@ const CodeEditor: React.FC<IProps> = React.memo(
                                   const nextChar = newDoc.sliceString(mappedPos, mappedPos + 1);
                                   if (nextChar === closingBracket) {
                                     setTimeout(() => {
-                                      if (editor.current) {
+                                      if (editor.current?.state.doc === newDoc) {
                                         editor.current.dispatch({
+                                          userEvent:"delete",
                                           changes: {
                                             from: mappedPos,
                                             to: mappedPos + 1,
@@ -1239,7 +1253,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
         parent: editorContainer.current,
       });
 
-      editor.current = view;
+      editor.current = view; setActiveView(view);
       let disposed = false;
       if (languageSupport instanceof Promise) {
         void languageSupport.then(extension => {
@@ -1463,7 +1477,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
 
           if (
             fileLanguage &&
-            fileLanguage !== language &&
+            fileLanguage !== language && (standalone || !editOnly(fileLanguage)) &&
             (isWebSocket || isTeacher !== false) &&
             !languageLocked &&
             !(
@@ -1481,7 +1495,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
           window.alert("Не удалось прочитать файл с кодом.");
         }
       },
-      [handleLanguageChange, insertImportedCode, isTeacher, isWebSocket, language, languageLocked, sqliteWorkspace]
+      [standalone, handleLanguageChange, insertImportedCode, isTeacher, isWebSocket, language, languageLocked, sqliteWorkspace]
     );
 
     const getEditableCodeFromEditor = useCallback(() => {
@@ -1557,14 +1571,15 @@ const CodeEditor: React.FC<IProps> = React.memo(
 
     return (
       <div
-        className="code-editor-surface relative h-full rounded-lg overflow-clip bg-ide-editor"
+        className="code-editor-surface flex flex-col relative h-full rounded-lg overflow-clip bg-ide-editor"
         data-testid="code-editor-shell"
       >
-        <div className="code-editor-toolbar px-3 py-2 border-b border-ide-border bg-ide-secondary flex flex-wrap justify-between items-center gap-x-2 gap-y-1">
+        <div className="code-editor-toolbar shrink-0 px-3 py-2 border-b border-ide-border bg-ide-secondary flex flex-wrap justify-between items-center gap-x-2 gap-y-1">
           <span className="text-ide-text-secondary text-sm">
             {displayedFileName}
           </span>
           <div className="code-editor-toolbar-actions ml-auto flex shrink-0 items-center gap-2">
+            <EditorTools room={roomSocket} teacher={isTeacher} key={JSON.stringify([scope,language])} view={activeView} language={language} light={lightTheme} workspace={sqliteWorkspace} issue={issue} restricted={Boolean(codeBefore || codeAfter || effectiveReadOnly)} />
             <input
               ref={fileInputRef}
               type="file"
@@ -1643,7 +1658,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
                 </span>
               </button>
             ) : null}
-            <Select
+            <Select aria-label="Язык программирования"
               items={[
                 { key: Language.JS, label: "JS" },
                 { key: Language.BASH, label: "Bash" },
@@ -1657,6 +1672,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
                   ? [
                       { key: Language.DOCKERFILE, label: "Dockerfile" },
                       { key: Language.YAML, label: "YAML" },
+                      ...(standalone ? Object.entries(formats).map(([key,label])=>({key,label})) : []),
                     ]
                   : []),
               ]}
@@ -1673,7 +1689,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
             </Select>
           </div>
         </div>
-        <div className="h-[calc(100%-40px)] flex flex-col overflow-auto">
+        <div className="flex-1 min-h-0 flex flex-col overflow-auto">
           {missingSharedBounds.before && <pre data-testid="restored-room-prefix" className="m-0 p-3 shrink-0 max-h-48 overflow-auto text-ide-text-secondary">{codeBefore}</pre>}
           <div ref={editorContainer} className="flex-1 min-h-[160px] overflow-auto" />
           {missingSharedBounds.after && <pre data-testid="restored-room-suffix" className="m-0 p-3 shrink-0 max-h-48 overflow-auto text-ide-text-secondary">{codeAfter}</pre>}

@@ -60,6 +60,14 @@ async function execute(request: SqliteOperation) {
   const SQL = await sqlite();
   const db = new SQL.Database(request.database);
   try {
+    if (request.type === "schema") {
+      const result: Record<string,string[]> = Object.create(null);
+      const rows = db.exec("SELECT s.name, p.name FROM sqlite_schema AS s JOIN pragma_table_info(s.name) AS p WHERE s.type IN ('table','view') AND s.name NOT GLOB 'sqlite_*' LIMIT 4096");
+      for (const [table, column] of rows[0]?.values ?? []) {
+        (result[String(table)] ??= []).push(String(column));
+      }
+      return result;
+    }
     const pageSize = Number(db.exec("PRAGMA page_size")[0].values[0][0]);
     db.run(`PRAGMA max_page_count = ${Math.floor(MAX_SQLITE_DATABASE_BYTES / pageSize)}`);
     db.run("PRAGMA temp_store = MEMORY");

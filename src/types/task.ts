@@ -125,6 +125,14 @@ export interface Answer {
 }
 
 export enum Language {
+  JSON = 'json',
+  CSS = 'css',
+  MD = 'md',
+  XML = 'xml',
+  RUST = 'rust',
+  PHP = 'php',
+  GO = 'go',
+
   JAVA = 'java',
   JS = 'js',
   BASH = 'bash',

@@ -1,10 +1,12 @@
+import { editOnly } from "../CodeEditor/editorLanguage";
+import { runtimeIssue } from "../CodeEditor/diagnostics";
 import { useEditorTheme, setEditorTheme } from "../../../../utils/editorTheme";
 import { LessonSelection, RoomLessonState } from '../../../../types/roomLesson';
 import { CodeIcon, TerminalIcon, InputIcon } from '../ConsoleSection/ConsoleIcons';
 import ConsoleSection from '../ConsoleSection/ConsoleSection';
 import { MAX_SHARED_SQL_BYTES, SHARED_SQL_TOO_LARGE, sharedOutputChunks, useSharedRoomConsole, type RunMode, type SharedConsoleSnapshot } from '../../../../hooks/useSharedRoomConsole';
 import { useConsoleExecution, CONSOLE_LANGUAGES } from '../../../../hooks/useConsoleExecution';
-import { extractPasteRoomCode } from "../../../../utils/pasteTaskWrappers";
+import { extractPasteRoomCode, pasteTaskWrappers } from "../../../../utils/pasteTaskWrappers";
 import { useDisclosure } from "@heroui/react";
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -211,11 +213,12 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       : null;
   const configurationLanguage =
     metadataConfigurationLanguage || fixedConfigurationLanguage;
-  const language =
+  const requestedLanguage =
     configurationLanguage ||
     (lesson?.revision ? normalizeTaskLanguage(webSocketData?.language || lesson.language) : null) ||
     normalizeTaskLanguage(task?.editor_language) ||
     resolveTaskLanguage(taskId, searchParams.get("lang"));
+  const language = !standalone && editOnly(requestedLanguage) ? resolveTaskLanguage(taskId, null) : requestedLanguage;
   const suppliedAnswerId = searchParams.get("answer_id")?.trim() || "";
   // Saved code belongs to the verified user and task. Direct task links may
   // omit the submission ID, so allocate one for this task visit as well.
@@ -406,7 +409,41 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   }, [shared.run, shared.isRunning]);
 
   const { start: startSharedRun, ownsRun: ownsSharedRun, publish: publishSharedRun } = shared;
+  const [lastRun, setLastRun] = useState<{ code: string; language: string; mode: RunMode }>();
+  const [observedSource, setObservedSource] = useState<{ id: string; code: string; language: string }>();
+  useEffect(() => {
+    // Capture once, while both clients are showing the start of this run.
+    if (sharedRun && shared.isRunning && sharedRun.id !== observedSource?.id) {
+      setObservedSource({ id: sharedRun.id, code, language });
+    }
+  }, [sharedRun, shared.isRunning, observedSource, code, language]);
+
+  const runText = consoleMode
+    ? displayConsole.outputChunks?.filter(chunk => chunk.stream === "stderr").map(chunk => chunk.text).join("")
+    : useSharedBatchOutput
+      ? observedBatch?.status === "error" ? observedBatch.output : ""
+      : status === "error" && !isRunning ? output : "";
+  const source = sharedRun && sharedRun.id !== shared.startedRunId
+    ? observedSource?.id === sharedRun.id ? observedSource : undefined
+    : lastRun?.mode === (consoleMode ? "console" : "batch") ? lastRun : undefined;
+  const issue = source?.code === code && source.language === language ? runText : undefined;
+  const selected = currentAnswer ?? task?.answers?.[0];
+  const prefix = pasteTaskWrappers(task, selected).before;
+  // The batch runner inserts one newline after code_before. The editor may pad the example.
+  const offset = consoleMode ? 0 : prefix.split("\n").length - 1
+    - (selected?.code_before ? selected.code_before.split("\n").length : 0);
+  const problem = useMemo(() => runtimeIssue(issue, offset), [issue, offset]);
+  const errorLink = problem && problem.line <= (prefix + code).split("\n").length ? (
+    <button className="ide-error-link" type="button" onClick={() => {
+      if (window.innerWidth < 768 || (desktopTaskMode && !desktopOutputLayout)) setActiveTab("editor");
+      requestAnimationFrame(() => window.dispatchEvent(new Event("ide-focus-error")));
+    }}>
+      Ошибка в строке {problem.line} ↗
+    </button>
+  ) : null;
   const handleRunCode = async () => {
+    if (editOnly(language)) return;
+    setLastRun({ code, language, mode: "batch" });
     if (!shared.enabled || (status === 'success' && taskId)) {
       setSelectedRunMode('batch');
       setDismissedRun(shared.run?.id);
@@ -477,7 +514,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
 
   const runPrimaryAction = useCallback(async (requested?: ExecutionAction) => {
     if (
-      isRoomLoading || primaryActionPendingRef.current ||
+      editOnly(language) || isRoomLoading || primaryActionPendingRef.current ||
       isRunning || consoleBusy ||
       isOpen ||
       (lesson?.revision && webSocketData?.codeSyncState !== "synchronized") ||
@@ -504,6 +541,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           setDismissedRun(shared.run?.id);
         }
         setDetachedDraft(undefined);
+        setLastRun({ code, language, mode: "console" });
         await consoleExecution.start(code, language, shared.enabled ? 'shared' : 'local');
         return;
       }
@@ -1205,6 +1243,10 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             } as React.CSSProperties : undefined}
           >
             <CodeEditorSection
+              roomSocket={joinedFocusSocket}
+              standalone={standaloneEditor}
+              issue={problem}
+              scope={JSON.stringify([roomId, taskId, answer_id, lesson?.revision])}
               key={roomId || "standalone"}
               lightTheme={lightTheme}
               onToggleTheme={isEmbeddedApp ? undefined : toggleTaskTheme}
@@ -1252,7 +1294,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               />
             ) : null}
 
-            {consoleMode ? <ConsoleSection
+            {consoleMode ? <ConsoleSection errorLink={errorLink}
               execution={displayConsole}
               activeTab={activeTab}
               width={100 - editorWidth}
@@ -1271,7 +1313,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
                   }] : [];
                 }),
               } : undefined}
-            /> : <OutputSection
+            /> : <OutputSection errorLink={errorLink}
               output={useSharedBatchOutput ? observedBatch?.output ?? sharedBatchRun?.snapshot.message ?? ""
                 : sharedSqlLimitExceeded ? SHARED_SQL_TOO_LARGE : output}
               mismatch={useSharedBatchOutput ? observedBatch?.mismatch : outputMismatch}
@@ -1311,7 +1353,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           taskId={taskId}
           isRunning={isRunning || consoleBusy}
           hideBusyIndicator={isOpen && submitResult === "no_data"}
-          blockedReason={lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
+          blockedReason={editOnly(language) ? "Только редактирование" : lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
             ? "Синхронизируем редактор"
             : taskLoadFailed ? "Задание недоступно"
             : taskId && initialCodeLoadFailed

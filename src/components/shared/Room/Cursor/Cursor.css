@@ -54,4 +54,10 @@
     transform: scale(1) translateX(-2px) translateY(-2px);
     opacity: 1;
   }
-} 
+}
+/* Keep the insertion caret visible after the shared mouse stops moving. */
+.live-cursor { animation: roomPointerRest 1.8s ease-out forwards; }
+@keyframes roomPointerRest {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}

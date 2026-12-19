@@ -55,3 +55,22 @@ it("restores both the import and a later committed database snapshot after reloa
   expect(await otherTab.restore()).toBeUndefined();
   expect(otherTab.hasDatabase).toBe(false);
 });
+
+it("refreshes table hints after import and committed changes", async () => {
+  const workspace = new SqliteWorkspace();
+  const notify = jest.fn();
+  const dispose = workspace.watchSchema(notify);
+  const database = Uint8Array.of(42);
+  worker.mockResolvedValueOnce({source:"", database});
+  await workspace.importArchive({ size:1, arrayBuffer: async () => new ArrayBuffer(1) } as File);
+  worker.mockResolvedValueOnce({students:["id","name"]});
+  expect(await workspace.schema()).toEqual({students:["id","name"]});
+  expect(worker).toHaveBeenLastCalledWith("schema",{database},4000);
+  worker.mockResolvedValueOnce({tables:[],database});
+  await workspace.run("CREATE TABLE b(id)", "", 3);
+  expect(notify).toHaveBeenCalledTimes(2);
+  dispose();
+  worker.mockResolvedValueOnce({tables:[],database});
+  await workspace.run("SELECT 1", "", 3);
+  expect(notify).toHaveBeenCalledTimes(2);
+});

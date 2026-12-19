@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as Y from "yjs";
 import { language as activeLanguage } from "@codemirror/language";
+import { SearchQuery, replaceAll, setSearchQuery, selectNextOccurrence } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { yUndoManagerKeymap } from "y-codemirror.next";
 import CodeEditor from "./CodeEditor";
@@ -45,6 +46,31 @@ describe("CodeEditor", () => {
     expect(screen.getByTestId("code-editor-shell")).toHaveClass(
       "overflow-clip",
     );
+  });
+
+  it.each([false,true])("replaces matches only inside editable code, room=%s", (room) => {
+    const saved = new Y.Doc();
+    saved.getText("codemirror").insert(0, "x = 0\nx += x\nprint(x)");
+    const {container} = render(<CodeEditor {...props} language="py" value="x += x"
+      codeBefore={"x = 0\n"} codeAfter={"\nprint(x)"} isWebSocket={room}
+      updatesFromProps={room ? [Y.encodeStateAsUpdate(saved)] : undefined} />);
+    const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+    act(() => {
+      view.dispatch({effects:setSearchQuery.of(new SearchQuery({search:"x",replace:"count"}))});
+      replaceAll(view);
+    });
+    expect(view.state.doc.toString()).toBe("x = 0\ncount += count\nprint(x)");
+  });
+
+  it("keeps all cursor ranges when editing repeated words", () => {
+    const {container} = render(<CodeEditor {...props} language="py" value="score = score + 1" />);
+    const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+    act(() => {
+      view.dispatch({selection:{anchor:0,head:5}});
+      selectNextOccurrence(view);
+      view.dispatch(view.state.replaceSelection("result"));
+    });
+    expect(view.state.doc.toString()).toBe("result = result + 1");
   });
 
   it("adds Java syntax to the existing editor when its parser is ready", async () => {

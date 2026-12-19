@@ -3,6 +3,7 @@ import { useConsoleExecution } from '../../../../hooks/useConsoleExecution';
 import './ConsoleSection.css';
 
 type Props = {
+  errorLink?: React.ReactNode;
   execution: ReturnType<typeof useConsoleExecution>;
   activeTab: 'editor' | 'output';
   width: number;
@@ -28,7 +29,7 @@ export function consoleText(value: string) {
     .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
 }
 
-export default function ConsoleSection({ execution, activeTab, width, desktopStackedPane = false, sharedTitle, sharedInput, detachedDraft, frozenLine }: Props) {
+export default function ConsoleSection({ errorLink, execution, activeTab, width, desktopStackedPane = false, sharedTitle, sharedInput, detachedDraft, frozenLine }: Props) {
   const [localLine, setLine] = useState('');
   const line = frozenLine ?? sharedInput?.line ?? localLine;
   const localCursor = sharedInput?.cursors.find(cursor => cursor.isLocal)?.position;
@@ -141,6 +142,7 @@ export default function ConsoleSection({ execution, activeTab, width, desktopSta
           <button type="button" className="console-icon-button" onClick={execution.clear} title="Очистить экран" aria-label="Очистить консоль">⌫</button>
         </div>
         <div className="console-content" ref={scroll}>
+          {errorLink}
           {showPlaceholder ? <div className="console-placeholder"><span>&gt;_</span><p>Запустите код, затем вводите данные в консоль</p></div>
           : <div ref={terminal} className="console-transcript">{execution.outputChunks?.length ? execution.outputChunks.map((chunk,index) => <span key={index} className={chunk.stream === 'stderr' ? 'console-output-error' : undefined}>{consoleText(chunk.text)}</span>) : <span>{consoleText(execution.transcript)}</span>}<span ref={inputAnchor} className="console-input-anchor" aria-hidden="true"/>
           {((running && showInput) || frozenLine !== undefined) && <form onSubmit={submit} className="console-input-row" style={{width:`min(${inputColumns}ch, ${inputRoom}px)`}}>

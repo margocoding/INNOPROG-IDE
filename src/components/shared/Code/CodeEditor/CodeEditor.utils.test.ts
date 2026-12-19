@@ -14,7 +14,14 @@ describe("CodeEditor import helpers", () => {
     expect(getLanguageFromFileName("service.dockerfile")).toBe(Language.DOCKERFILE);
     expect(getLanguageFromFileName("compose.yaml")).toBe(Language.YAML);
     expect(getLanguageFromFileName("main.cpp")).toBe(Language.CPP);
-    expect(getLanguageFromFileName("README.md")).toBeNull();
+    expect(getLanguageFromFileName("README.md")).toBe(Language.MD);
+    expect(getLanguageFromFileName("main.rs")).toBe(Language.RUST);
+    expect(getLanguageFromFileName("index.php")).toBe(Language.PHP);
+    expect(getLanguageFromFileName("style.css")).toBe(Language.CSS);
+    expect(getLanguageFromFileName("main.go")).toBe(Language.GO);
+    expect(getLanguageFromFileName("data.xml")).toBe(Language.XML);
+    expect(getLanguageFromFileName("data.json")).toBe(Language.JSON);
+    expect(getLanguageFromFileName("other.xyz")).toBeNull();
   });
 
   it("normalizes imported file line endings", () => {

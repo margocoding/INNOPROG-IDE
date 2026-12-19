@@ -7,6 +7,7 @@ import CodeEditor from "../CodeEditor/CodeEditor";
 import type * as Y from "yjs";
 
 interface CodeEditorSectionProps {
+  roomSocket?:import("socket.io-client").Socket|null; issue?:import("../CodeEditor/diagnostics").Issue; standalone?:boolean; scope?:string;
   code: string;
   setCode: (code: string) => void;
   language: string;
@@ -64,7 +65,7 @@ interface CodeEditorSectionProps {
 
 const CodeEditorSection: React.FC<CodeEditorSectionProps> = React.memo(
   ({
-    code,
+    roomSocket, issue, standalone, scope, code,
     setCode,
     language,
     currentAnswer,
@@ -110,7 +111,7 @@ const CodeEditorSection: React.FC<CodeEditorSectionProps> = React.memo(
             : { flex: `0 0 ${width}%`, minWidth: 0 }
         }
       >
-        <CodeEditor
+        <CodeEditor roomSocket={roomSocket} issue={issue} standalone={standalone} scope={scope}
           lightTheme={lightTheme}
           onToggleTheme={onToggleTheme}
           value={code}

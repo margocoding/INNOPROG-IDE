@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -25,6 +25,19 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), {
+      name: "python-stdlib",
+      resolveId(id) { return id === "virtual:python-stdlib" ? "\0" + id : null; },
+      load(id) {
+        if (id !== "\0virtual:python-stdlib") return;
+        const root = new URL("./node_modules/pyright/dist/typeshed-fallback/", import.meta.url);
+        const names = readdirSync(new URL("stdlib/", root), {recursive:true, encoding:"utf8"})
+          .filter(name => name.endsWith(".pyi") || name === "VERSIONS")
+          .map(name => "stdlib/" + name.replaceAll("\\", "/"));
+        const files = Object.fromEntries([...names, "LICENSE"].map(name =>
+          ["/typeshed-fallback/" + name, readFileSync(new URL(name, root), "utf8")]));
+        return "export default " + JSON.stringify(files);
+      }
+    }, {
       name: "inline-editor-shell",
       apply: "build",
       transformIndexHtml: {
@@ -122,10 +135,10 @@ export default defineConfig(({ mode }) => {
             if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler|use-sync-external-store)[\\/]/.test(id)) {
               return 'react-vendor';
             }
-            if (/[/\\]node_modules[/\\](@codemirror[/\\](lang-(?!python[/\\])|legacy-modes[/\\])|@lezer[/\\](?!common[/\\]|highlight[/\\]|lr[/\\]|python[/\\]))/.test(id)) {
+            if (/[/\\]node_modules[/\\](@codemirror[/\\](lang-(?!python[/\\])|(?:legacy-modes|merge|lsp-client)[/\\])|@lezer[/\\](?!common[/\\]|highlight[/\\]|lr[/\\]|python[/\\]))/.test(id)) {
               return undefined;
             }
-            if (/[\\/]node_modules[\\/](@codemirror|codemirror|@lezer)[\\/]/.test(id)) {
+            if (/[\\/]node_modules[\\/](@codemirror|codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)[\\/]/.test(id)) {
               return 'editor-vendor';
             }
             if (/[\\/]node_modules[\\/](yjs|y-websocket|lib0)[\\/]/.test(id)) {

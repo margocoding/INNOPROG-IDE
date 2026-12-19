@@ -1,7 +1,7 @@
 import { Language } from "../../../../types/task";
 
 export const CODE_FILE_ACCEPT = [
-  ".py",
+  ".rs", ".php", ".go", ".py",
   ".js",
   ".jsx",
   ".ts",
@@ -32,6 +32,13 @@ export const CODE_FILE_ACCEPT = [
 ].join(",");
 
 const languageByExtension: Record<string, Language> = {
+  json: Language.JSON,
+  css: Language.CSS,
+  md: Language.MD,
+  xml: Language.XML,
+  rs: Language.RUST,
+  php: Language.PHP,
+  go: Language.GO,
   py: Language.PY,
   js: Language.JS,
   jsx: Language.JS,

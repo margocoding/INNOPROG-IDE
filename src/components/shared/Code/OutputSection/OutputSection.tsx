@@ -6,6 +6,7 @@ import SqlResultTable from "./SqlResultTable";
 import "./OutputSection.css";
 
 interface OutputSectionProps {
+	errorLink?: React.ReactNode;
 	output: string;
 	mismatch?: OutputMismatch | null;
 	running?: boolean;
@@ -26,6 +27,7 @@ interface OutputSectionProps {
 }
 
 const OutputSection: React.FC<OutputSectionProps> = ({
+	errorLink,
 	output,
 	mismatch,
 	running = false,
@@ -154,6 +156,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 						</div>
 					) : (
 						<div id={contentId} className="task-output-content flex-1 p-4 overflow-auto space-y-4">
+                            {errorLink}
 							{inputFile && (
 								<section className="space-y-1" aria-label="Входные данные">
 									<div className="text-xs font-medium uppercase tracking-wide text-ide-text-secondary">

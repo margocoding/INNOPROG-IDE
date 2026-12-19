@@ -1,0 +1,149 @@
+.ide-tools {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(420px, 94vw);
+  max-height: 90dvh;
+  border-radius: 20px;
+  background: #20212b;
+  color: #f5f5fc;
+  border: 1px solid #8884;
+  box-shadow: 0 24px 90px #0005;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+.ide-tools::backdrop {
+  background: #10112088;
+  backdrop-filter: blur(3px);
+}
+.ide-tools.day {
+  color: #262536;
+  background: white;
+  color-scheme: light;
+}
+.ide-tools.wide {
+  width: min(920px, 94vw);
+}
+.ide-tools section {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ide-tools header,
+.ide-tools label,
+.ide-tools section > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ide-tools header {
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+.ide-tools label {
+  min-height: 32px;
+  cursor: pointer;
+}
+.ide-tools input {
+  width: 18px;
+  height: 18px;
+  accent-color: #9c78ff;
+}
+.ide-tools h3 {
+  margin: 6px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid #8885;
+  font-weight: 650;
+}
+.ide-tools small {
+  font-size: 12px;
+  opacity: 0.78;
+  overflow-wrap: anywhere;
+}
+.ide-tools button,
+.ide-tools select {
+  background: #8882;
+  border: 1px solid #8884;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+}
+.ide-tools button:hover,
+.ide-tools button:focus-visible {
+  background: #9c78ff;
+  color: #ffffff;
+}
+.ide-tools select {
+  max-width: 51%;
+}
+.ide-tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ide-tool-grid small {
+  display: block;
+}
+.ide-comparison {
+  max-height: 62dvh;
+  overflow: auto;
+}
+.ide-doc {
+  max-width: min(360px, 85vw);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  font: 13px/1.6 system-ui;
+}
+.ide-error-link {
+  display: block;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: #93263c;
+  color: white;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.code-editor-surface .cm-search input[type="text"] {
+  max-width: 50%;
+}
+.code-editor-surface .cm-panel input {
+  color: inherit;
+  background: #8882;
+}
+.code-editor-surface .cm-matchingBracket {
+  outline: 1px solid #9c78ff;
+}
+.code-editor-surface .cm-selectionMatch {
+  background-color: #9c78ff45;
+}
+.code-editor-surface .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: #9c78ff;
+  color: #ffffff;
+}
+.code-editor-surface .cm-completionDetail {
+  font-size: 11px;
+  opacity: 0.85;
+}
+@media (max-width: 500px) {
+  .ide-tools section {
+    padding: 14px;
+  }
+  .ide-tools {
+    font-size: 13px;
+  }
+  .cm-completionDetail {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .code-editor-toolbar .code-language-select {
+    min-width: 125px;
+  }
+}
