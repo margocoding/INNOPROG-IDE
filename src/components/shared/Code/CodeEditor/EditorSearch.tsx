@@ -1,3 +1,4 @@
+import { DebugLauncher, debugTools } from "./debugger";
 import { HistoryRoom, RoomVersions } from "./RoomVersions";
 import { typingDiagnostics } from "./typingDiagnostics";
 import React, { useEffect, useRef, useState } from "react";
@@ -143,6 +144,8 @@ export default function EditorSearch({
   issue?: Issue;
   restricted: boolean;
 }) {
+  const launch = React.useContext(DebugLauncher);
+  const canDebug = !!launch && language === "py" && !restricted;
   const inRoom = !!React.useContext(HistoryRoom);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, save] = useState<Version[]>([]);
@@ -154,6 +157,7 @@ export default function EditorSearch({
     const enabled = !view.state.readOnly;
     view.dispatch({
       effects: toolsSlot.reconfigure([
+        canDebug ? debugTools : [],
         learning(language, true, enabled),
         enabled
           ? [
@@ -177,7 +181,7 @@ export default function EditorSearch({
           : [],
       ]),
     });
-  }, [view, language]);
+  }, [view, language, canDebug]);
   useEffect(() => {
     if (!view || language !== "json") return;
     let active = true;
@@ -306,7 +310,12 @@ export default function EditorSearch({
   useEffect(() => {
     if (!view) return;
     const history = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyH") {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.altKey &&
+        !e.shiftKey &&
+        e.code === "KeyH"
+      ) {
         // On macOS CodeMirror binds Ctrl-Alt-H to deleteGroupBackward.
         e.stopPropagation();
         e.preventDefault();
@@ -321,6 +330,28 @@ export default function EditorSearch({
   const now = view?.state.doc.toString() || "";
   return (
     <>
+      {canDebug && (
+        <button
+          className="code-file-action-button"
+          type="button"
+          aria-label="Отладка Python"
+          title="Отладка Python"
+          onClick={() => view && launch(view)}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          >
+            <rect x="6" y="6" width="12" height="15" rx="6" />
+            <path d="M7 10h10M12 14v7M9 6 7 3m8 3 2-3M6 10 3 7m3 7H2m5 4-4 3m15-11 3-3m-3 7h4m-5 4 4 3" />
+          </svg>
+        </button>
+      )}
       <button
         className="code-file-action-button"
         type="button"

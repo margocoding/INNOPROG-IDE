@@ -160,6 +160,8 @@ const Footer: React.FC<FooterProps> = ({
             </svg>}
           {blockedReason || (busy
             ? busyAction === "submit" ? "Отправляем…" : "Запускаем…"
+            : language === "json" || language === "xml" ? "Проверить"
+            : language === "md" || language === "css" ? "Предпросмотр"
             : isDirectGrading
             ? "Отправить на проверку"
             : isConfigurationSubmit

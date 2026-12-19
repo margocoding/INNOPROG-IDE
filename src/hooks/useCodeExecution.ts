@@ -202,11 +202,12 @@ export const useCodeExecution = ({
 			};
 
 			const canCheckPublicTaskExample = hasPublicTaskExample;
+			const compareOutput = [Language.PY, Language.CPP, Language.GO, Language.RUST, Language.PHP].includes(runLanguage as Language);
 			const sqlWorkspace = runLanguage === Language.SQL ? sqliteWorkspace : undefined;
 			if (sqlWorkspace) await sqlWorkspace.restore();
 			const localSqlite = sqlWorkspace?.hasDatabase ? sqlWorkspace : undefined;
 
-			if (!canCheckPublicTaskExample && (localSqlite || taskId || !outputData.trim() || runLanguage === Language.PY || runLanguage === Language.CPP)) {
+			if (!canCheckPublicTaskExample && (localSqlite || taskId || !outputData.trim() || compareOutput)) {
 				const runInputData = inputData || "";
 				const result = localSqlite
 					? await localSqlite.run(fullCode, runInputData, selectedAnswer?.timeout || 30)
@@ -227,7 +228,7 @@ export const useCodeExecution = ({
 				recordExecution(result, Boolean(taskId && result.result && !tables.length));
 				setOutputMismatch(null);
 				setRunInputData(result.input ?? runInputData);
-				if (!taskId && (runLanguage === Language.PY || runLanguage === Language.CPP) && outputData.trim() && result.result) {
+				if (!taskId && compareOutput && outputData.trim() && result.result) {
 					const actual = result.output || "";
 					const expected = outputData.trim();
 					const matches = actual.trim() === expected;

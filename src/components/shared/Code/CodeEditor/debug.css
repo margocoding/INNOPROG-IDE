@@ -1,0 +1,184 @@
+.ide-debug-ready .cm-lineNumbers .cm-gutterElement {
+  position: relative;
+  cursor: pointer;
+  padding-left: 13px !important;
+}
+.ide-debug-ready
+  .cm-lineNumbers
+  .cm-gutterElement:is(.ide-breakpoint, :hover)::before {
+  position: absolute;
+  content: "";
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fb626d;
+}
+.ide-debug-ready
+  .cm-lineNumbers
+  .cm-gutterElement:not(.ide-breakpoint):hover::before {
+  opacity: 0.38;
+}
+.cm-line.ide-paused-line {
+  background: rgba(156, 120, 255, 0.17);
+  box-shadow: inset 3px 0 #9c78ff;
+}
+.python-debug {
+  --paper: #151922;
+  --bar: #202633;
+  --rule: #353c4e;
+  --ink: #eef1fb;
+  --sub: #adb8cd;
+  --danger: #ff8c90;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  overflow: auto;
+}
+.ide-task-light .python-debug {
+  --paper: white;
+  --bar: #f8f6fc;
+  --rule: #e4deee;
+  --ink: #262135;
+  --sub: #635a79;
+  --danger: #b42642;
+}
+.python-debug :is(header, .debug-actions, form) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.python-debug header {
+  padding: 7px 13px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--rule);
+}
+.python-debug header span {
+  margin-left: auto;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.python-debug button {
+  background: var(--bar);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.python-debug header button {
+  border: none;
+  font-size: 21px;
+  padding: 0 6px;
+}
+.python-debug button.accent {
+  background: #9c78ff;
+  color: white;
+  border-color: #9c78ff;
+}
+.python-debug button:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px #9c78ff66;
+}
+.python-debug button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.debug-actions {
+  padding: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.debug-body {
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.debug-body [role="status"] {
+  border-left: 3px solid #9c78ff;
+  padding-left: 10px;
+  font-weight: 600;
+}
+.debug-body h3 {
+  margin: 21px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.debug-body p {
+  margin: 12px 0;
+  color: var(--sub);
+  line-height: 1.55;
+  max-width: 48ch;
+}
+.debug-body dl,
+.debug-body pre,
+.debug-body input {
+  font: 14px/1.6 monospace;
+  background: var(--bar);
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.debug-body pre,
+.debug-body input {
+  padding: 10px 12px;
+}
+.debug-body dl div {
+  display: grid;
+  grid-template-columns: minmax(75px, 32%) 1fr;
+  padding: 8px 13px;
+}
+.debug-body dl div + div {
+  border-top: 1px solid var(--rule);
+}
+.debug-body dt {
+  color: var(--sub);
+}
+.debug-body dd {
+  font-weight: bold;
+}
+.debug-body .debug-error {
+  color: var(--danger);
+  margin-top: 12px;
+}
+.debug-body form {
+  margin-top: 15px;
+}
+.debug-body input {
+  width: 100%;
+  display: block;
+}
+.debug-body > button {
+  margin: 0 5px 5px 0;
+}
+@media (max-width: 767px) {
+  .python-debug header { padding-right: 50px; }
+  .debug-actions { padding: 10px 7px; gap: 5px; }
+  .debug-actions button { padding: 6px 7px; font-size: 12px; }
+  .ide-debug-layout > :first-child {
+    height: 52% !important;
+    min-height: 0;
+  }
+  .python-debug {
+    width: 100% !important;
+    flex: 1;
+  }
+}
+@media (min-width: 768px) {
+  .python-debug {
+    margin: 12px 12px 10px 0;
+  }
+}
+.ide-debug-ready .cm-lineNumbers .cm-gutterElement.ide-breakpoint::before {
+  left: 1px;
+}

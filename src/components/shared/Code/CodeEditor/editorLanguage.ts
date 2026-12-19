@@ -8,11 +8,13 @@ export const formats: Record<string, string> = {
   css: "CSS",
   md: "Markdown",
   xml: "XML",
+};
+export const runtimes: Record<string, string> = {
   rust: "Rust",
   php: "PHP",
   go: "Go",
 };
-export const editOnly = (language: string) =>
+export const isDocument = (language: string) =>
   Object.prototype.hasOwnProperty.call(formats, language);
 const optionalLanguages: Record<string, () => Promise<Extension>> = {
   json: () => import("@codemirror/lang-json").then((m) => m.json()),

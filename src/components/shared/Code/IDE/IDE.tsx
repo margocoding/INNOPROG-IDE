@@ -1,5 +1,8 @@
+import { DebugLauncher } from "../CodeEditor/debugger";
+import PythonDebugger from "../CodeEditor/PythonDebugger";
+import type { EditorView } from "@codemirror/view";
 import { HistoryRoom } from "../CodeEditor/RoomVersions";
-import { editOnly } from "../CodeEditor/editorLanguage";
+import { isDocument, runtimes } from "../CodeEditor/editorLanguage";
 import { runtimeIssue } from "../CodeEditor/diagnostics";
 import { useEditorTheme, setEditorTheme } from "../../../../utils/editorTheme";
 import { LessonSelection, RoomLessonState } from '../../../../types/roomLesson';
@@ -219,7 +222,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     (lesson?.revision ? normalizeTaskLanguage(webSocketData?.language || lesson.language) : null) ||
     normalizeTaskLanguage(task?.editor_language) ||
     resolveTaskLanguage(taskId, searchParams.get("lang"));
-  const language = !standalone && editOnly(requestedLanguage) ? resolveTaskLanguage(taskId, null) : requestedLanguage;
+  const language = ((!standalone && isDocument(requestedLanguage)) || (taskId && Object.hasOwn(runtimes,requestedLanguage))) ? resolveTaskLanguage(taskId, null) : requestedLanguage;
   const suppliedAnswerId = searchParams.get("answer_id")?.trim() || "";
   // Saved code belongs to the verified user and task. Direct task links may
   // omit the submission ID, so allocate one for this task visit as well.
@@ -258,6 +261,9 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   }
 
   const isHtmlMode = language === Language.HTML;
+  const documentMode = standalone && isDocument(language);
+  const [documentResult, setDocumentResult] = useState<string>();
+  useEffect(() => setDocumentResult(undefined), [language]);
   const desktopTaskMode = Boolean(lessonTask || (taskId && task && !isHtmlMode));
   const isConfigurationMode = Boolean(configurationLanguage);
   const configurationFileName = isConfigurationMode
@@ -451,7 +457,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     </button>
   ) : null;
   const handleRunCode = async () => {
-    if (editOnly(language)) return;
+    if (documentMode) return;
     setLastRun({ code, language, mode: "batch" });
     if (!shared.enabled || (status === 'success' && taskId)) {
       setSelectedRunMode('batch');
@@ -521,10 +527,14 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     (!webSocketData?.isConnected || !webSocketData?.isJoinedRoom)
   );
 
+  const [debugView, setDebugView] = useState<EditorView>();
+  const debugAvailable = language === "py" && !taskId && !desktopTaskMode;
+  const debugging = debugAvailable && !!debugView;
+  useEffect(() => setDebugView(undefined), [language, roomId, taskId, lesson?.revision]);
   const runPrimaryAction = useCallback(async (requested?: ExecutionAction) => {
     if (
-      editOnly(language) || isRoomLoading || primaryActionPendingRef.current ||
-      isRunning || consoleBusy ||
+      isRoomLoading || primaryActionPendingRef.current ||
+      debugging || isRunning || consoleBusy ||
       isOpen ||
       (lesson?.revision && webSocketData?.codeSyncState !== "synchronized") ||
       (taskId &&
@@ -535,6 +545,11 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
 
     primaryActionPendingRef.current = true;
     try {
+      if (documentMode) {
+        setDocumentResult(code);
+        setActiveTab("output");
+        return;
+      }
       if (requested === "submit" && taskId) {
         await onSendCheck();
         return;
@@ -569,8 +584,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       primaryActionPendingRef.current = false;
     }
   }, [
-    isEmbeddedApp, roomId, embeddedTaskGrading,
-    consoleMode, consoleExecution.start, consoleBusy, code, language,
+    documentMode, isEmbeddedApp, roomId, embeddedTaskGrading,
+    debugging, consoleMode, consoleExecution.start, consoleBusy, code, language,
     shared.enabled, shared.run?.id, startSharedRun, ownsSharedRun,
     lesson?.revision, webSocketData?.codeSyncState,
     initialCodeReady,
@@ -1244,13 +1259,18 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
                   : desktopOutputLayout
                     ? `desktop-task-output-layout ${desktopOutputCollapsed ? "desktop-task-output-collapsed" : ""}`
                     : ""
-                : consoleMode ? "ide-console-split md:flex-row" : "md:flex-row"
+                : debugging ? "ide-debug-layout md:flex-row" : consoleMode ? "ide-console-split md:flex-row" : "md:flex-row"
             }`}
-            style={!desktopTaskMode && consoleMode ? {
+            style={!debugging && !desktopTaskMode && consoleMode ? {
               "--ide-console-editor-share": `${editorWidth}fr`,
               "--ide-console-output-share": `${100 - editorWidth}fr`,
             } as React.CSSProperties : undefined}
           >
+            <DebugLauncher.Provider value={debugAvailable ? view => {
+              if (isRunning || consoleBusy) return;
+              setActiveTab("editor");
+              setDebugView(prev => prev === view ? undefined : view);
+            } : null}>
             <HistoryRoom.Provider value={historyRoom}>
             <CodeEditorSection
               standalone={standaloneEditor}
@@ -1288,6 +1308,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               )}
             />
             </HistoryRoom.Provider>
+            </DebugLauncher.Provider>
 
             {desktopTaskMode && activeTab === "output" ? (
               <Resizer
@@ -1304,7 +1325,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               />
             ) : null}
 
-            {consoleMode ? <ConsoleSection errorLink={errorLink}
+            {debugging ? <PythonDebugger view={debugView} width={100-editorWidth} onClose={() => setDebugView(undefined)}/> : consoleMode ? <ConsoleSection errorLink={errorLink}
               execution={displayConsole}
               activeTab={activeTab}
               width={100 - editorWidth}
@@ -1336,6 +1357,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               status={useSharedBatchOutput ? observedBatch?.status ?? (sharedBatchRun?.snapshot.state === 'error' ? 'error' : 'idle') : status}
               activeTab={activeTab}
               language={language}
+              documentResult={documentResult}
               htmlPreview={htmlPreviewContent}
               width={100 - editorWidth}
               desktopStackedPane={desktopTaskMode}
@@ -1347,9 +1369,9 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           </div>
         </main>
 
-        <Footer
+        {!debugging && <Footer
           hideRetry={consoleMode}
-          runModeSelector={consoleAvailable || (standaloneEditor && !isHtmlMode && !isConfigurationMode) ? <div className="console-run-mode" role="group" aria-label="Режим запуска">
+          runModeSelector={consoleAvailable || (standaloneEditor && !documentMode && !isHtmlMode && !isConfigurationMode) ? <div className="console-run-mode" role="group" aria-label="Режим запуска">
             <button type="button" aria-pressed={!consoleMode} disabled={isRunning || consoleBusy} onClick={() => {
               selectRunMode('batch');
             }}><InputIcon/><span>{standaloneEditor ? "Параметры" : "С входными данными"}</span></button>
@@ -1363,7 +1385,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           taskId={taskId}
           isRunning={isRunning || consoleBusy}
           hideBusyIndicator={isOpen && submitResult === "no_data"}
-          blockedReason={editOnly(language) ? "Только редактирование" : lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
+          blockedReason={lesson?.revision && webSocketData?.codeSyncState !== "synchronized"
             ? "Синхронизируем редактор"
             : taskLoadFailed ? "Задание недоступно"
             : taskId && initialCodeLoadFailed
@@ -1382,7 +1404,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
           submitOnly={submitOnly}
           taskGradingMode={isEmbeddedApp && taskId && !roomId ? embeddedTaskGrading : undefined}
           onPrimaryAction={runPrimaryAction}
-        />
+        />}
       </div>
     </div>
   );

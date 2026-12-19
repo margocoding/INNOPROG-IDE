@@ -1,7 +1,7 @@
 import { localDraft, remoteDrafts } from "./typingDiagnostics";
 import "./CodeFileActions.css";
 import EditorSearch, {toolsSlot, baseTools} from "./EditorSearch";
-import {formats,editOnly} from "./editorLanguage";
+import {formats,isDocument,runtimes} from "./editorLanguage";
 import { editorLanguage } from "./editorLanguage";
 import { roomFocusLineField } from "../IDE/useRoomFocus";
 import { missingWrapperInsertions } from "../../../../utils/pasteTaskWrappers";
@@ -1481,7 +1481,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
 
           if (
             fileLanguage &&
-            fileLanguage !== language && (standalone || !editOnly(fileLanguage)) &&
+            fileLanguage !== language && (standalone || (!isDocument(fileLanguage) && (isWebSocket || !Object.hasOwn(runtimes,fileLanguage)))) &&
             (isWebSocket || isTeacher !== false) &&
             !languageLocked &&
             !(
@@ -1672,6 +1672,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
                 { key: Language.SQL, label: "SQL" },
                 { key: Language.DART, label: "Dart" },
                 { key: Language.HTML, label: "HTML" },
+                ...(standalone || isWebSocket ? Object.entries(runtimes).map(([key,label])=>({key,label})) : []),
                 ...(!isWebSocket
                   ? [
                       { key: Language.DOCKERFILE, label: "Dockerfile" },

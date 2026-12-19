@@ -8,9 +8,9 @@ export function runtimeIssue(text?: string, offset = 0): Issue | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
     const py = lines[i].match(/File ["'][^"']+["'], line (\d+)/);
     const other = lines[i].match(
-      /(?:^|[\s(/])[^\s():]+\.(?:cpp|cc|c|java|js|dart|py|sh):(\d+)(?::(\d+))?/,
+      /(?:^|[\s(/])[^\s():]+\.(?:cpp|cc|c|java|js|dart|py|sh|rs|go|php):(\d+)(?::(\d+))?/,
     );
-    const match = py || other;
+    const match = py || other || lines[i].match(/\.php on line (\d+)/);
     if (!match || !Number(match[1])) continue;
     const msg = py
       ? lines.slice(i + 1).find((s) => /^\w*(Error|Exception):/.test(s.trim()))

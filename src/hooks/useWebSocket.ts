@@ -93,6 +93,7 @@ const supportedRoomLanguages = new Set<Language>([
     Language.CPP,
     Language.SQL,
     Language.DART,
+    Language.GO, Language.RUST, Language.PHP,
     Language.JAVA,
     Language.HTML,
 ]);

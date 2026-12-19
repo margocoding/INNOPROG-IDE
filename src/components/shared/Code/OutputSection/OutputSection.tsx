@@ -1,3 +1,5 @@
+import { DocumentResult } from "./DocumentResult";
+import { isDocument } from "../CodeEditor/editorLanguage";
 import React, { useId } from "react";
 import type { OutputMismatch } from "../../../../hooks/useCodeExecution";
 import type { OutputImage, SqlResult } from "../../../../types/task";
@@ -19,6 +21,7 @@ interface OutputSectionProps {
 	activeTab: "editor" | "output";
 	language?: string;
 	htmlPreview?: string;
+	documentResult?: string;
 	width?: number;
 	desktopSinglePane?: boolean;
 	desktopStackedPane?: boolean;
@@ -40,6 +43,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 	activeTab,
 	language,
 	htmlPreview,
+	documentResult,
 	width = 50,
 	desktopSinglePane = false,
 	desktopStackedPane = false,
@@ -122,7 +126,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 				<div className="task-output-surface flex flex-col h-full bg-ide-editor rounded-lg overflow-hidden">
 					<div className={`bg-ide-secondary px-3 py-2 border-b border-ide-border flex items-center justify-between ${canCollapse ? "md:hidden" : ""}`}>
 						<span className="text-ide-text-secondary text-sm">
-							{isHtmlMode ? "HTML Preview" : "Output"}
+							{isHtmlMode ? "HTML Preview" : language && isDocument(language) ? "Результат" : "Output"}
 						</span>
 						{!isHtmlMode && (running ? (
 							<span className="ide-output-spinner" role="status" aria-label="Выполняется проверка" />
@@ -145,7 +149,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 							</span>
 						</button>
 					)}
-					{isHtmlMode ? (
+					{language && isDocument(language) ? <DocumentResult language={language} source={documentResult}/> : isHtmlMode ? (
 						<div className="flex-1 bg-white">
 							<iframe
 								title="HTML Preview"
