@@ -66,18 +66,6 @@ const templates: Record<string, Record<string, string>> = {
   },
   sql: { SELECT: "SELECT ${*} FROM ${table} WHERE ${condition};" },
 };
-export function pythonCallHelp(state: EditorState) {
-  const pos = state.selection.main.head;
-  let args: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
-    state,
-  ).resolveInner(pos, -1);
-  while (args && args.name !== "ArgList") args = args.parent;
-  const name = args?.prevSibling;
-  if (!name || name.name !== "VariableName" || name.to - name.from > 20) return;
-  const key = state.sliceDoc(name.from, name.to);
-  if (Object.prototype.hasOwnProperty.call(help.py, key)) return help.py[key];
-}
-
 function helpCard(info: string) {
   const dom = document.createElement("div");
   dom.className = "ide-doc";
@@ -100,11 +88,9 @@ export function hasPythonHelp(name: string) {
 export function learningSource(language: string) {
   const dict = help[language] || {};
   const options = [
-    ...Object.entries(dict).map(([label, info]) => ({
+    ...Object.keys(dict).map((label) => ({
       label,
-      info: () => helpCard(info),
       type: "function",
-      detail: info.split("\n")[1]?.split(".")[0],
       boost: 5,
     })),
     ...Object.entries(templates[language] || {}).map(([label, text]) =>

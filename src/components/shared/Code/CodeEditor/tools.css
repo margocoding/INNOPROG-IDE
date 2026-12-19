@@ -526,12 +526,7 @@
   .cm-completionDetail {
   color: #fff;
 }
-.code-editor-surface .cm-editor .cm-completionInfo:has(.ide-doc) {
-  padding: 0;
-  max-width: min(365px, 88vw);
-}
-.ide-doc,
-.code-editor-surface .cm-editor .cm-lsp-signature-tooltip {
+.ide-doc {
   padding: 13px 15px;
   max-width: min(380px, 88vw);
   overflow-wrap: anywhere;
@@ -539,8 +534,7 @@
   font: 14px/1.5 system-ui;
   color: var(--quiet);
 }
-.ide-doc strong,
-.code-editor-surface .cm-lsp-signature {
+.ide-doc strong {
   display: block;
   color: var(--ink);
   font:
@@ -564,10 +558,6 @@
     Menlo,
     monospace;
 }
-.code-editor-surface .cm-editor .cm-lsp-signature-documentation {
-  white-space: pre-line;
-  font: 14px/1.5 system-ui;
-}
 .code-editor-surface .cm-lsp-hover-tooltip {
   max-width: min(380px, 88vw);
   padding: 8px 12px;
@@ -575,17 +565,6 @@
   overflow: auto;
 }
 @media (max-width: 760px) {
-  .code-editor-surface .cm-editor .cm-tooltip-autocomplete .cm-completionInfo {
-    position: static;
-    max-width: 100%;
-    width: 100%;
-    border: 0;
-    border-radius: 0 0 14px 14px;
-    border-top: 1px solid var(--stroke);
-    box-shadow: none;
-    max-height: 20vh;
-    overflow: auto;
-  }
   .code-editor-surface .cm-editor .cm-tooltip-autocomplete {
     max-width: 90vw;
   }

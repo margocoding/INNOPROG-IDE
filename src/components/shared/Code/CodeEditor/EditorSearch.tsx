@@ -380,10 +380,6 @@ export default function EditorSearch({
               </>
             ) : (
               <>
-                <small>
-                  Снимки каждые 30 секунд и при открытии истории. До 20 версий в
-                  памяти редактора, до 150 000 символов каждая.
-                </small>
                 {versions
                   .filter((v) => v.code !== now)
                   .map((v, i) => (

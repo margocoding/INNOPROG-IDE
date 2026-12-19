@@ -3,7 +3,6 @@ import {
   LSPClient,
   serverDiagnostics,
   hoverTooltips,
-  signatureHelp,
   serverCompletionSource,
   renameKeymap,
   jumpToDefinitionKeymap,
@@ -12,7 +11,7 @@ import {
 import { Compartment } from "@codemirror/state";
 import { keymap, EditorView } from "@codemirror/view";
 import { autocompletion } from "@codemirror/autocomplete";
-import { learningSource, pythonCallHelp, hasPythonHelp } from "./learning";
+import { learningSource, hasPythonHelp } from "./learning";
 import { setDiagnostics } from "@codemirror/lint";
 import url from "@typefox/pyright-browser/dist/pyright.worker.js?url";
 import files from "virtual:python-stdlib";
@@ -41,15 +40,6 @@ export function connect(
             : null,
       });
       return;
-    }
-    if (data.result?.signatures?.length) {
-      const help = pythonCallHelp(view.state);
-      if (help) {
-        const [label, ...lines] = help.split("\n");
-        data.result = {
-          signatures: [{ label, documentation: lines.join("\n") }],
-        };
-      }
     }
     // Pyright emits TextDocumentEdit[], while CodeMirror rename consumes changes.
     const edits = data.result?.documentChanges;
@@ -106,7 +96,6 @@ export function connect(
           client.plugin("file:///project/main.py", "python"),
           functionReferences,
           hoverTooltips(),
-          signatureHelp(),
           view.state.readOnly
             ? []
             : autocompletion({
@@ -120,9 +109,9 @@ export function connect(
                     );
                     return {
                       ...result,
-                      options: result.options.filter(
-                        (item) => !labels.has(item.label),
-                      ),
+                      options: result.options
+                        .filter((item) => !labels.has(item.label))
+                        .map(({ info: _info, ...item }) => item),
                     };
                   },
                 ],
