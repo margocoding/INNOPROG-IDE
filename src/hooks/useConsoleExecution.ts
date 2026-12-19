@@ -10,7 +10,7 @@ export type ConsoleOutputChunk = { text: string; stream: 'stdout' | 'stderr' };
 const CONNECTION_TIMEOUT_MS = 15_000;
 const MIN_READY_WINDOW_MS = 3_000;
 // Browsers can queue a second upgrade to the same endpoint behind the first.
-const SHARED_FIRST_HANDSHAKE_TIMEOUT_MS = 2_500;
+const FIRST_HANDSHAKE_TIMEOUT_MS = 2_500;
 // The gateway issues a 30s ticket. Budget reuse from the request and leave
 // time for the start frame to reach the gateway.
 const TICKET_SEND_WINDOW_MS = 28_000;
@@ -136,9 +136,13 @@ export function useConsoleExecution() {
       const connect = (isBackup: boolean) => {
         const now = Date.now();
         const connectionBudget = Math.min(CONNECTION_TIMEOUT_MS, startupDeadline - now);
+        // A stalled upgrade in Chrome can otherwise hold the debugger for 15s.
+        // Preserve the original attempt if a late ticket leaves no retry budget.
+        const retryEarly = mode === 'shared' || (mode === 'debug' &&
+          reuseDeadline - now >= FIRST_HANDSHAKE_TIMEOUT_MS + MIN_READY_WINDOW_MS);
         const handshakeLimit = isBackup
           ? reuseDeadline - now
-          : mode === 'shared' ? SHARED_FIRST_HANDSHAKE_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
+          : retryEarly ? FIRST_HANDSHAKE_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
         const handshakeBudget = Math.min(connectionBudget, handshakeLimit);
         if (connectionBudget < MIN_READY_WINDOW_MS || handshakeBudget <= 0) {
           reportConnectionFailure();

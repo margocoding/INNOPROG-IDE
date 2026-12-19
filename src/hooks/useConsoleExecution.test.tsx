@@ -413,3 +413,22 @@ test('debug timing isolates stages, omits private data and ignores user think ti
     expect(JSON.parse(post.mock.calls[1][1].body).events).toContainEqual({event:'sandbox',durationMs:5100});
   } finally { global.fetch = original; jest.useRealTimers(); }
 });
+
+test('debug replaces only an unopened socket after 2.5s and never replays start', async () => {
+  jest.useFakeTimers();
+  try {
+    const {result, unmount} = renderHook(() => useConsoleExecution());
+    await act(async () => { await result.current.start('x', 'py', 'debug'); });
+    const first = Socket.instances[0];
+    act(() => jest.advanceTimersByTime(2499));
+    expect(Socket.instances).toHaveLength(1);
+    act(() => jest.advanceTimersByTime(1));
+    expect(first.close).toHaveBeenCalledTimes(1);
+    const second = Socket.instances[1];
+    act(() => { first.onopen(); second.onopen(); first.onclose(); second.onerror(); });
+    expect(first.send).not.toHaveBeenCalled();
+    expect(second.send).toHaveBeenCalledTimes(1);
+    expect(Socket.instances).toHaveLength(2);
+    unmount();
+  } finally { jest.useRealTimers(); }
+});
