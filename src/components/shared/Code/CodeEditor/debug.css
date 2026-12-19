@@ -1,18 +1,19 @@
-.ide-debug-ready .cm-lineNumbers .cm-gutterElement {
+:is(.ide-debug-ready, .ide-debug-observer) .cm-lineNumbers .cm-gutterElement {
   position: relative;
   cursor: pointer;
-  padding-left: 13px !important;
+  padding-left: 23px !important;
 }
+.ide-debug-observer .cm-lineNumbers .cm-gutterElement.ide-breakpoint::before,
 .ide-debug-ready
   .cm-lineNumbers
   .cm-gutterElement:is(.ide-breakpoint, :hover)::before {
   position: absolute;
   content: "";
-  left: 3px;
+  left: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: #fb626d;
 }
@@ -119,7 +120,7 @@
   line-height: 1.55;
   max-width: 48ch;
 }
-.debug-body dl,
+.debug-body > .debug-tree,
 .debug-body pre,
 .debug-body input {
   font: 14px/1.6 monospace;
@@ -132,20 +133,6 @@
 .debug-body pre,
 .debug-body input {
   padding: 10px 12px;
-}
-.debug-body dl div {
-  display: grid;
-  grid-template-columns: minmax(75px, 32%) 1fr;
-  padding: 8px 13px;
-}
-.debug-body dl div + div {
-  border-top: 1px solid var(--rule);
-}
-.debug-body dt {
-  color: var(--sub);
-}
-.debug-body dd {
-  font-weight: bold;
 }
 .debug-body .debug-error {
   color: var(--danger);
@@ -162,9 +149,17 @@
   margin: 0 5px 5px 0;
 }
 @media (max-width: 767px) {
-  .python-debug header { padding-right: 50px; }
-  .debug-actions { padding: 10px 7px; gap: 5px; }
-  .debug-actions button { padding: 6px 7px; font-size: 12px; }
+  .python-debug header {
+    padding-right: 50px;
+  }
+  .debug-actions {
+    padding: 10px 7px;
+    gap: 5px;
+  }
+  .debug-actions button {
+    padding: 6px 7px;
+    font-size: 12px;
+  }
   .ide-debug-layout > :first-child {
     height: 52% !important;
     min-height: 0;
@@ -179,6 +174,118 @@
     margin: 12px 12px 10px 0;
   }
 }
-.ide-debug-ready .cm-lineNumbers .cm-gutterElement.ide-breakpoint::before {
-  left: 1px;
+
+@media (min-width: 768px) {
+  .ide-debug-layout .python-debug {
+    width: auto !important;
+    margin: 12px 12px 12px 0;
+  }
+  .debug-body {
+    overflow: auto;
+    min-height: 0;
+  }
+}
+.python-debug header,
+.debug-actions,
+.debug-points {
+  flex: none;
+}
+.python-debug button.debug-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.debug-points {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  border-top: 1px solid var(--rule);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.debug-points :is(button, code) {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--bar);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.debug-tree {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.debug-tree li + li {
+  border-top: 1px solid var(--rule);
+}
+.debug-tree .debug-tree {
+  margin-left: 16px;
+  border-left: 1px solid var(--rule);
+}
+.debug-tree li > :is(button, div) {
+  display: grid;
+  grid-template-columns: 16px minmax(60px, 36%) 1fr;
+  width: 100%;
+  padding: 7px 8px;
+  gap: 4px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+}
+.debug-tree li > button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.debug-tree li > button:hover:not(:disabled) {
+  box-shadow: none;
+  background: rgba(156, 120, 255, 0.1);
+}
+.debug-tree li > div:before {
+  content: "";
+}
+.debug-tree button:before {
+  content: "›";
+  font: 20px/1 sans-serif;
+  text-align: center;
+  color: #9c78ff;
+}
+.debug-tree button[aria-expanded="true"]:before {
+  transform: rotate(90deg);
+}
+.debug-tree span {
+  color: var(--sub);
+}
+.debug-tree b {
+  font-weight: 500;
+}
+.python-debug .debug-body form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.debug-body form label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.python-debug .debug-body form :is(input, button) {
+  box-sizing: border-box;
+  height: 40px;
+  margin: 0;
+}
+.debug-body input:focus {
+  outline: 2px solid #9c78ff;
+  outline-offset: 1px;
+}
+.ide-debug-observer .cm-lineNumbers .cm-gutterElement {
+  cursor: pointer;
 }

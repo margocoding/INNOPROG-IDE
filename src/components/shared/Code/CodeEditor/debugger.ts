@@ -24,6 +24,29 @@ const dot = new (class extends GutterMarker {
 })();
 const active = Decoration.line({ class: "ide-paused-line" });
 
+const pointMarkers = (field: StateField<number[]>) =>
+  gutterLineClass.compute([field, "doc"], (state) =>
+    RangeSet.of(
+      state.field(field).map((n) => dot.range(state.doc.line(n).from)),
+      true,
+    ),
+  );
+export const observedPoints = StateEffect.define<number[]>();
+export const observerTools = [
+  EditorView.editorAttributes.of({ class: "ide-debug-observer" }),
+  StateField.define<number[]>({
+    create: () => [],
+    update(lines, tr) {
+      for (const e of tr.effects)
+        if (e.is(observedPoints))
+          return e.value.filter(
+            (n) => Number.isSafeInteger(n) && n > 0 && n <= tr.newDoc.lines,
+          );
+      return tr.docChanged ? [] : lines;
+    },
+    provide: pointMarkers,
+  }),
+];
 export const breakpoints = StateField.define<number[]>({
   create: () => [],
   update(lines, tr) {
@@ -49,13 +72,7 @@ export const breakpoints = StateField.define<number[]>({
       }
     return lines;
   },
-  provide: (field) =>
-    gutterLineClass.compute([field, "doc"], (state) =>
-      RangeSet.of(
-        state.field(field).map((n) => dot.range(state.doc.line(n).from)),
-        true,
-      ),
-    ),
+  provide: pointMarkers,
 });
 
 export function flip(view: EditorView, line: number) {
@@ -63,6 +80,21 @@ export function flip(view: EditorView, line: number) {
 }
 
 export const debugListener = new Compartment();
+export const pauseHighlight = StateField.define({
+  create: () => Decoration.none,
+  update(value, tr) {
+    if (tr.docChanged) return Decoration.none;
+    for (const effect of tr.effects)
+      if (effect.is(pausedLine)) {
+        const n = effect.value;
+        return n > 0 && n <= tr.newDoc.lines
+          ? Decoration.set([active.range(tr.newDoc.line(n).from)])
+          : Decoration.none;
+      }
+    return value;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 export const debugTools = [
   debugListener.of([]),
   breakpoints,
@@ -77,27 +109,26 @@ export const debugTools = [
     },
   }),
   EditorView.editorAttributes.of({ class: "ide-debug-ready" }),
-  StateField.define({
-    create: () => Decoration.none,
-    update(value, tr) {
-      if (tr.docChanged) return Decoration.none;
-      for (const effect of tr.effects)
-        if (effect.is(pausedLine)) {
-          const n = effect.value;
-          return n > 0 && n <= tr.newDoc.lines
-            ? Decoration.set([active.range(tr.newDoc.line(n).from)])
-            : Decoration.none;
-        }
-      return value;
-    },
-    provide: (f) => EditorView.decorations.from(f),
-  }),
+  pauseHighlight,
 ];
 
+export type Variable = [string, string, Variable[]?];
+function validVariable(v: unknown, depth = 0): v is Variable {
+  return (
+    depth <= 4 &&
+    Array.isArray(v) &&
+    typeof v[0] === "string" &&
+    typeof v[1] === "string" &&
+    (v.length === 2 ||
+      (v.length === 3 &&
+        Array.isArray(v[2]) &&
+        v[2].every((child) => validVariable(child, depth + 1))))
+  );
+}
 export type Pause = {
   line: number;
   stack: string[];
-  variables: [string, string][];
+  variables: Variable[];
 };
 type DebugState = {
   pause?: Pause;
@@ -144,12 +175,7 @@ export function readEvents(
         continue;
       if (
         !Array.isArray(data.variables) ||
-        !data.variables.every(
-          (pair: unknown) =>
-            Array.isArray(pair) &&
-            pair.length === 2 &&
-            pair.every((x) => typeof x === "string"),
-        )
+        !data.variables.every((pair: unknown) => validVariable(pair))
       )
         continue;
       result.pause = data;
@@ -195,13 +221,38 @@ def stack_of(frame):
         stack.append(frame)
         frame = frame.f_back
     return stack
+def variable(name, val, budget, depth=0):
+    kind = type(val)
+    container = kind in (tuple,list,dict,set,frozenset)
+    if container:
+        text = kind.__name__ + " (" + str(len(val)) + ")"
+    elif kind in (str,int,float,bool,bytes,complex,type(None)):
+        text = reprlib.repr(val)
+    else:
+        text = "<"+kind.__name__+">"
+    item = [name[:60],text[:160]]
+    if container and val:
+        if depth >= 4 or budget[0] <= 0:
+            item[1] += " …"
+            return item
+        children = []
+        entries = val.items() if kind is dict else enumerate(val)
+        for key, child in entries:
+            if len(children)>=12 or budget[0]<=0:
+                item[1] += " …"
+                break
+            budget[0]-=1
+            label = (reprlib.repr(key) if type(key) in (str,int,float,bool) else "<"+type(key).__name__+">") if kind is dict else "["+str(key)+"]"
+            children.append(variable(label,child,budget,depth+1))
+        item.append(children)
+    return item
 def describe(frame):
     stack = stack_of(frame)
     values = []
+    budget = [40]
     for name,val in frame.f_locals.items():
         if name.startswith("__") or isinstance(val, (types.ModuleType, types.FunctionType, type)): continue
-        text = reprlib.repr(val) if type(val) in (str,int,float,bool,bytes,complex,type(None),tuple,list,dict,set) else "<"+type(val).__name__+">"
-        values.append([name[:60],text[:160]])
+        values.append(variable(name,val,budget))
         if len(values)>=32: break
     return dict(line=frame.f_lineno,stack=[f.f_code.co_name for f in stack[:12]],variables=values)
 mode = "continue" if points else "step"
@@ -234,4 +285,36 @@ except Exception as error:
 finally:
     sys.settrace(None)
 `;
+}
+
+export type DebugCommand = {
+  id: string;
+  type: string;
+  value?: string | number;
+};
+export type DebugAction = (type: string, value?: string | number) => void;
+export type DebugFrame = {
+  id: string;
+  owner?: string;
+  running: boolean;
+  ready: boolean;
+  prompt: string | null;
+  expanded: string[];
+  source: string;
+  status: string;
+  pause: Pause | null;
+  output: string;
+  error: string;
+  points: number[];
+};
+export const ObservedDebug = createContext<
+  (DebugFrame & { command: DebugAction }) | null
+>(null);
+
+// Match an incoming frame to the editor even when the Yjs update arrives later.
+export function sourceKey(source: string) {
+  let hash = 0;
+  for (let i = 0; i < source.length; i++)
+    hash = (Math.imul(31, hash) + source.charCodeAt(i)) | 0;
+  return source.length + "-" + hash;
 }

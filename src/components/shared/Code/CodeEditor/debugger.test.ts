@@ -27,3 +27,17 @@ test("breakpoints follow line inserts and can be removed", () => {
     view.destroy();
   }
 });
+
+test("nested previews accept containers and reject invalid children", () => {
+  const read = (variables: unknown) =>
+    readEvents(
+      "frame" + JSON.stringify({ line: 1, stack: ["f"], variables }),
+      "frame",
+      doc,
+    ).pause;
+  const items = [
+    ["team", "dict (1)", [["scores", "list (1)", [["[0]", "3"]]]]],
+  ];
+  expect(read(items)?.variables).toEqual(items);
+  expect(read([["team", "dict (1)", [false]]])).toBeUndefined();
+});

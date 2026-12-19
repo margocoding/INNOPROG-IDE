@@ -91,7 +91,7 @@ export function useConsoleExecution() {
     }
   }, [resetTransport, send]);
 
-  const start = useCallback(async (program: string, lang: string, mode: 'local' | 'shared' = 'local') => {
+  const start = useCallback(async (program: string, lang: string, mode: 'local' | 'shared' | 'debug' = 'local') => {
     if (active.current || !CONSOLE_LANGUAGES.has(lang)) return;
     active.current = true;
     const run = ++generation.current;
@@ -171,7 +171,7 @@ export function useConsoleExecution() {
           current.timeout = window.setTimeout(fail, timeToReady);
           current.startSent = true;
           try {
-            ws.send(JSON.stringify({ type: 'start', ticket: ticket.ticket, program, lang }));
+            ws.send(JSON.stringify({ type: 'start', ticket: ticket.ticket, program, lang, ...(mode === 'debug' ? {debug:true} : {}) }));
           } catch {
             fail();
           }

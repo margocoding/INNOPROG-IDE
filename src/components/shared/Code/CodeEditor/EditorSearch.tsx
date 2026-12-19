@@ -1,3 +1,10 @@
+import {
+  ObservedDebug,
+  observedPoints,
+  observerTools,
+  pausedLine,
+  pauseHighlight,
+} from "./debugger";
 import { DebugLauncher, debugTools } from "./debugger";
 import { HistoryRoom, RoomVersions } from "./RoomVersions";
 import { typingDiagnostics } from "./typingDiagnostics";
@@ -145,7 +152,12 @@ export default function EditorSearch({
   restricted: boolean;
 }) {
   const launch = React.useContext(DebugLauncher);
-  const canDebug = !!launch && language === "py" && !restricted;
+  const frame = React.useContext(ObservedDebug);
+  const observer = useRef(frame);
+  observer.current = frame;
+  const observedLine = frame ? (frame.pause?.line ?? 0) : null;
+  const observing = observedLine !== null;
+  const canDebug = !observing && !!launch && language === "py" && !restricted;
   const inRoom = !!React.useContext(HistoryRoom);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, save] = useState<Version[]>([]);
@@ -157,7 +169,28 @@ export default function EditorSearch({
     const enabled = !view.state.readOnly;
     view.dispatch({
       effects: toolsSlot.reconfigure([
-        canDebug ? debugTools : [],
+        canDebug
+          ? debugTools
+          : observing
+            ? [
+                pauseHighlight,
+                observerTools,
+                lineNumbers({
+                  domEventHandlers: {
+                    mousedown(editor, line, event) {
+                      if (!(event instanceof MouseEvent) || event.button !== 0)
+                        return false;
+                      event.preventDefault();
+                      observer.current?.command(
+                        "point",
+                        editor.state.doc.lineAt(line.from).number,
+                      );
+                      return true;
+                    },
+                  },
+                }),
+              ]
+            : [],
         learning(language, true, enabled),
         enabled
           ? [
@@ -181,7 +214,37 @@ export default function EditorSearch({
           : [],
       ]),
     });
-  }, [view, language, canDebug]);
+  }, [view, language, canDebug, observing]);
+  useEffect(() => {
+    if (!view || observedLine === null) return;
+    const line =
+      observedLine > 0 && observedLine <= view.state.doc.lines
+        ? observedLine
+        : 0;
+    view.dispatch({
+      effects: [
+        pausedLine.of(line),
+        ...(line
+          ? [
+              EditorView.scrollIntoView(view.state.doc.line(line).from, {
+                y: "nearest",
+              }),
+            ]
+          : []),
+      ],
+    });
+  }, [view, observedLine]);
+  useEffect(() => {
+    if (view && frame)
+      view.dispatch({ effects: observedPoints.of(frame.points) });
+  }, [view, frame]);
+  useEffect(
+    () => () => {
+      if (observing && view?.dom.isConnected)
+        view.dispatch({ effects: pausedLine.of(0) });
+    },
+    [view, observing],
+  );
   useEffect(() => {
     if (!view || language !== "json") return;
     let active = true;

@@ -1,5 +1,5 @@
-import { DebugLauncher } from "../CodeEditor/debugger";
-import PythonDebugger from "../CodeEditor/PythonDebugger";
+import { DebugLauncher, ObservedDebug, sourceKey } from "../CodeEditor/debugger";
+import PythonDebugger, {DebugPanel} from "../CodeEditor/PythonDebugger";
 import type { EditorView } from "@codemirror/view";
 import { HistoryRoom } from "../CodeEditor/RoomVersions";
 import { isDocument, runtimes } from "../CodeEditor/editorLanguage";
@@ -529,7 +529,18 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
 
   const [debugView, setDebugView] = useState<EditorView>();
   const debugAvailable = language === "py" && !taskId && !desktopTaskMode;
-  const debugging = debugAvailable && !!debugView;
+  const broadcastDebug = debugAvailable && shared.enabled && joinedFocusSocket
+    ? shared.publishDebug : undefined;
+  const observedDebug = debugAvailable && shared.enabled && joinedFocusSocket && shared.debug?.owner !== joinedFocusSocket.id &&
+    shared.debug && shared.debug.source === sourceKey(code) ? shared.debug : null;
+  const debugging = debugAvailable && (!!debugView || !!observedDebug);
+  const followingDebug = !!observedDebug;
+  useEffect(() => {
+    if (followingDebug) {
+      setActiveTab("editor");
+      setDebugView(undefined);
+    }
+  }, [followingDebug]);
   useEffect(() => setDebugView(undefined), [language, roomId, taskId, lesson?.revision]);
   const runPrimaryAction = useCallback(async (requested?: ExecutionAction) => {
     if (
@@ -1259,13 +1270,14 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
                   : desktopOutputLayout
                     ? `desktop-task-output-layout ${desktopOutputCollapsed ? "desktop-task-output-collapsed" : ""}`
                     : ""
-                : debugging ? "ide-debug-layout md:flex-row" : consoleMode ? "ide-console-split md:flex-row" : "md:flex-row"
+                : debugging ? "ide-debug-layout ide-console-split md:flex-row" : consoleMode ? "ide-console-split md:flex-row" : "md:flex-row"
             }`}
-            style={!debugging && !desktopTaskMode && consoleMode ? {
+            style={!desktopTaskMode && (consoleMode || debugging) ? {
               "--ide-console-editor-share": `${editorWidth}fr`,
               "--ide-console-output-share": `${100 - editorWidth}fr`,
             } as React.CSSProperties : undefined}
           >
+            <ObservedDebug.Provider value={observedDebug ? {...observedDebug,command:shared.controlDebug}:null}>
             <DebugLauncher.Provider value={debugAvailable ? view => {
               if (isRunning || consoleBusy) return;
               setActiveTab("editor");
@@ -1309,6 +1321,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             />
             </HistoryRoom.Provider>
             </DebugLauncher.Provider>
+            </ObservedDebug.Provider>
 
             {desktopTaskMode && activeTab === "output" ? (
               <Resizer
@@ -1325,7 +1338,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               />
             ) : null}
 
-            {debugging ? <PythonDebugger view={debugView} width={100-editorWidth} onClose={() => setDebugView(undefined)}/> : consoleMode ? <ConsoleSection errorLink={errorLink}
+            {observedDebug ? <DebugPanel shared action={shared.controlDebug} frame={observedDebug} width={100-editorWidth}/> :
+              debugging && debugView ? <PythonDebugger handler={shared.debugHandler} publish={broadcastDebug} view={debugView} width={100-editorWidth} onClose={() => setDebugView(undefined)}/> : consoleMode ? <ConsoleSection errorLink={errorLink}
               execution={displayConsole}
               activeTab={activeTab}
               width={100 - editorWidth}

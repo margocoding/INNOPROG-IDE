@@ -1,3 +1,4 @@
+import type {DebugFrame,DebugCommand} from "../components/shared/Code/CodeEditor/debugger";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import type { Socket } from 'socket.io-client';
@@ -41,6 +42,7 @@ type BatchFormState = Record<BatchField, string> & Record<BatchOption, boolean> 
 type BatchFormMessage = Pick<BatchFormState, 'open' | BatchOption> & { draft: Uint8Array; cursors: BatchCursor[] };
 
 type ReadResult = {
+  debug?: DebugFrame | null;
   ok: boolean;
   enabled: boolean;
   batchForm: BatchFormMessage | null;
@@ -88,6 +90,7 @@ export function useSharedRoomConsole(
   keepRoomConnected: ((keep: boolean) => void) | undefined,
   shareSelections: boolean,
 ) {
+  const [debug, setDebug] = useState<DebugFrame | null>(null);
   const [enabled, setEnabled] = useState<boolean>();
   const [startedRunId, setStartedRunId] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -145,6 +148,14 @@ export function useSharedRoomConsole(
     return true;
   }, [socket, joined, roomId, telegramId, revision]);
 
+  const debugHandler = useRef<(command:DebugCommand)=>void>()
+  const controlDebug = useCallback((type:string,value?:number|string)=>{
+    if(debug) request('debug-command',{id:debug.id,type,value})
+  },[debug,request])
+  const publishDebug = useCallback((value: DebugFrame | null) => {
+    request('debug', { value });
+  }, [request]);
+
   const applyBatchForm = useCallback((message: BatchFormMessage | null, reset = false) => {
     if (reset) {
       batchDraft.current?.destroy();
@@ -172,6 +183,7 @@ export function useSharedRoomConsole(
     request<ReadResult>('read', {}, result => {
       if (!active() || !result?.ok) return;
       setEnabled(result.enabled);
+      setDebug(result.debug ?? null);
       applyBatchForm(result.batchForm ?? null, true);
       setCurrentRun(result.run);
       if (result.run?.draft) {
@@ -190,6 +202,8 @@ export function useSharedRoomConsole(
       if (event.roomId === roomId && event.revision === revision) handle(event.value);
     };
     const state = listen<SharedRun>(setCurrentRun);
+    const debugCommand = listen<DebugCommand>(cmd=>debugHandler.current?.(cmd));
+    const frame = listen<DebugFrame | null>(setDebug);
     const toggle = listen<boolean>(setEnabled);
     const control = listen<Command>(value => {
       if (owner.current === value.id) controlRef.current(value);
@@ -252,6 +266,7 @@ export function useSharedRoomConsole(
       setDetachedRun(value);
     });
     const clearRun = () => {
+      setDebug(null);
       pendingStart.current = undefined;
       loseOwnership();
       setStartedRunId(undefined);
@@ -262,6 +277,8 @@ export function useSharedRoomConsole(
       active = false;
       clearRun();
     };
+    socket.on('room-console:debug-command',debugCommand);
+    socket.on('room-console:debug', frame);
     socket.on('room-console:state', state);
     socket.on('room-console:toggle', toggle);
     socket.on('room-console:control', control);
@@ -280,6 +297,9 @@ export function useSharedRoomConsole(
       active = false;
       pendingStart.current = undefined;
       keepRoomConnected?.(false);
+      setDebug(null);
+      socket.off('room-console:debug-command',debugCommand);
+      socket.off('room-console:debug', frame);
       socket.off('room-console:state', state);
       socket.off('room-console:toggle', toggle);
       socket.off('room-console:control', control);
@@ -461,7 +481,7 @@ export function useSharedRoomConsole(
   });
 
   return {
-    enabled, saving, toggle, startedRunId, run, isRunning, line, cursors: cursorPositions, start, ownsRun, publish, edit, moveCursor, send,
+    debug, publishDebug, controlDebug, debugHandler, enabled, saving, toggle, startedRunId, run, isRunning, line, cursors: cursorPositions, start, ownsRun, publish, edit, moveCursor, send,
     clearOutput: () => {
       const current = currentRun.current;
       if (current?.snapshot.state === 'detached' || !enabled) {

@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { EditorView } from "@codemirror/view";
 import { useConsoleExecution } from "../../../../hooks/useConsoleExecution";
 import {
+  type DebugFrame,
+  type DebugCommand,
+  type DebugAction,
+  type Pause,
+  type Variable,
+  sourceKey,
   breakpoints,
   debugListener,
   debugProgram,
@@ -15,26 +21,32 @@ export default function PythonDebugger({
   view,
   width,
   onClose,
+  handler,
+  publish,
 }: {
   view: EditorView;
   width: number;
   onClose: () => void;
+  handler: { current: ((cmd: DebugCommand) => void) | undefined };
+  publish?: (frame: DebugFrame | null) => void;
 }) {
-  const {
-    start,
-    stop,
-    send,
-    isRunning,
-    remaining,
-    message,
-    state,
-    transcript,
-  } = useConsoleExecution();
+  const { start, stop, send, isRunning, message, state, transcript } =
+    useConsoleExecution();
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [points, setPoints] = useState(() => view.state.field(breakpoints));
   const [session, setSession] = useState({ doc: view.state.doc, marker: "" });
   const [sent, setSent] = useState(0);
   const [stopped, setStopped] = useState(false);
-  const [input, setInput] = useState("");
+  const [restart, setRestart] = useState(false);
+  const [ack, setAck] = useState(0);
+  const [doc, setDoc] = useState(view.state.doc);
+  useEffect(() => {
+    if (restart && !isRunning) {
+      setRestart(false);
+      if (!stale) begin();
+    }
+  }, [restart, isRunning]);
+
   const data = useMemo(
     () => readEvents(transcript, session.marker, session.doc),
     [transcript, session],
@@ -61,7 +73,10 @@ export default function PythonDebugger({
               u.state.field(breakpoints, false)
           ) {
             setPoints(u.state.field(breakpoints, false) ?? []);
-            if (u.docChanged) stop();
+            if (u.docChanged) {
+              setDoc(u.state.doc);
+              stop();
+            }
           }
         }),
       ),
@@ -87,18 +102,22 @@ export default function PythonDebugger({
   function begin() {
     const marker = "DBG" + crypto.randomUUID();
     setSession({ doc: view.state.doc, marker });
+    setExpanded([]);
     setStopped(false);
-    setInput("");
+
     setSent(0);
-    void start(debugProgram(view.state.doc.toString(), marker, points), "py");
+    void start(
+      debugProgram(view.state.doc.toString(), marker, points),
+      "py",
+      "debug",
+    );
   }
-  function resume(mode?: string) {
+  function resume(mode?: string, input = "") {
     if (
       waiting &&
       send("input", mode ? JSON.stringify({ mode, points }) : input)
     ) {
       setSent(data.sequence);
-      setInput("");
     }
   }
   const ready = state === "idle" || stale;
@@ -119,57 +138,277 @@ export default function PythonDebugger({
                 : state === "finished"
                   ? "Завершено"
                   : "Остановлено";
+  const source = useMemo(() => sourceKey(doc.toString()), [doc]);
+  const frame = useMemo<DebugFrame>(
+    () => ({
+      id: crypto.randomUUID(),
+      source,
+      ready,
+      running: isRunning,
+      status,
+      pause: pause
+        ? {
+            line: pause.line,
+            variables: pause.variables,
+            stack: pause.stack.map((n) => n.slice(0, 160)),
+          }
+        : null,
+      output: data.output,
+      error:
+        data.error ||
+        (!ready && !isRunning && state !== "finished"
+          ? message || "Сеанс прерван"
+          : ""),
+      prompt: waiting ? (data.prompt ?? null) : null,
+      points,
+      expanded,
+    }),
+    [
+      source,
+      ready,
+      isRunning,
+      status,
+      pause,
+      data.output,
+      data.error,
+      state,
+      message,
+      waiting,
+      data.prompt,
+      points,
+      expanded,
+      ack,
+      session.marker,
+    ],
+  );
+  const consumed = useRef("");
+  const lastStep = useRef<{ time: number; remote: boolean }>();
+  function action(type: string, value?: number | string, remote = false) {
+    if (consumed.current === frame.id) return;
+    consumed.current = frame.id;
+    setAck((x) => x + 1);
+    if (type === "close") {
+      onClose();
+      return;
+    }
+    if (
+      type === "point" &&
+      typeof value === "number" &&
+      value >= 1 &&
+      value <= view.state.doc.lines
+    )
+      flip(view, value);
+    if (type === "expand" && typeof value === "string")
+      setExpanded((prev) =>
+        prev.includes(value)
+          ? prev.filter((k) => k !== value)
+          : [...prev, value].slice(-256),
+      );
+    if (type === "start" && !isRunning) begin();
+    if (type === "restart" && isRunning && !stale) {
+      setRestart(true);
+      stop();
+    }
+    if (type === "stop") {
+      setStopped(true);
+      stop();
+    }
+    if (type === "input" && frame.prompt !== null && typeof value === "string")
+      resume(undefined, value);
+    if (
+      pause &&
+      waiting &&
+      ["continue", "next", "step", "out"].includes(type)
+    ) {
+      // A fast interpreter can reach the next line before the other click arrives.
+      const last = lastStep.current;
+      const time = performance.now();
+      if (publish && last && last.remote !== remote && time - last.time < 250)
+        return;
+      lastStep.current = { time, remote };
+      resume(type);
+    }
+  }
+  useEffect(() => {
+    if (!publish) return;
+    handler.current = (cmd) => {
+      if (cmd.id === frame.id && view.state.doc === doc)
+        action(cmd.type, cmd.value, true);
+    };
+    const timer = setTimeout(
+      () =>
+        publish({
+          ...frame,
+          output: frame.output.slice(-8192),
+          error: frame.error.slice(0, 2048),
+          prompt: frame.prompt?.slice(0, 1024) ?? null,
+          points: points.slice(0, 256),
+        }),
+      frame.running && !waiting ? 70 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      handler.current = undefined;
+    };
+  }, [publish, frame, handler]);
+  useEffect(() => () => publish?.(null), [publish]);
+  return (
+    <DebugPanel
+      frame={frame}
+      action={action}
+      shared={!!publish}
+      width={width}
+    />
+  );
+}
+export function DebugPanel({
+  frame,
+  action,
+  width,
+  shared,
+}: {
+  frame: DebugFrame;
+  action: DebugAction;
+  width: number;
+  shared: boolean;
+}) {
+  const {
+    status,
+    pause,
+    points,
+    expanded,
+    ready,
+    running: isRunning,
+    prompt,
+  } = frame;
+  const waiting = isRunning && !!pause;
+  const [input, setInput] = useState("");
+  useEffect(() => setInput(""), [prompt]);
   return (
     <section className="python-debug" style={{ width: width + "%" }}>
       <header>
-        <strong>Отладка Python</strong>
-        <span>{isRunning && remaining > 0 && remaining + " с"}</span>
-        <button aria-label="Закрыть отладку" onClick={onClose}>
+        <strong>{shared ? "Общая отладка" : "Отладка Python"}</strong>
+        <span />
+        <button aria-label="Закрыть отладку" onClick={() => action("close")}>
           ×
         </button>
       </header>
       <div className="debug-actions">
         {!isRunning ? (
-          <button className="accent" onClick={begin}>
+          <button className="accent" onClick={() => action("start")}>
             ▷ Начать
           </button>
         ) : (
           <>
             <button
               className="accent"
-              disabled={!line || !waiting}
-              onClick={() => resume("continue")}
+              disabled={!waiting}
+              onClick={() => action("continue")}
             >
               ▷ Продолжить
             </button>
             <button
-              disabled={!line || !waiting}
-              title="Выполнить строку целиком"
-              onClick={() => resume("next")}
+              disabled={!waiting}
+              onClick={() => action("next")}
+              className="debug-icon"
+              aria-label="Шаг без входа в функцию"
+              title="Шаг"
             >
-              Шаг
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 13a8 8 0 0 1 16 0M16 10l4 4 3-5M9 19h6" />
+              </svg>
             </button>
             <button
-              disabled={!line || !waiting}
-              title="Шаг с заходом в функцию"
-              onClick={() => resume("step")}
+              disabled={!waiting}
+              onClick={() => action("step")}
+              className="debug-icon"
+              aria-label="Войти в функцию"
+              title="Войти"
             >
-              Войти
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M8 20h8" />
+              </svg>
             </button>
             <button
               disabled={!waiting || !pause || pause.stack.length < 2}
-              title="До выхода из функции"
-              onClick={() => resume("out")}
+              onClick={() => action("out")}
+              className="debug-icon"
+              aria-label="Выйти из функции"
+              title="Выйти"
             >
-              Выйти
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 16V4M7 9l5-5 5 5M8 20h8" />
+              </svg>
             </button>
             <button
-              onClick={() => {
-                setStopped(true);
-                stop();
-              }}
+              className="debug-icon"
+              aria-label="Перезапустить"
+              title="Перезапустить"
+              onClick={() => action("restart")}
             >
-              Стоп
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 5v6h6M3 11a9 9 0 1 1 2 7" />
+              </svg>
+            </button>
+            <button
+              onClick={() => action("stop")}
+              className="debug-icon"
+              aria-label="Остановить отладку"
+              title="Стоп"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="#f16270"
+                stroke="#f16270"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6h12v12H6z" />
+              </svg>
             </button>
           </>
         )}
@@ -179,52 +418,29 @@ export default function PythonDebugger({
         {ready ? (
           <p>
             Нажмите на номер строки, чтобы поставить точку останова. Без точек
-            выполнение остановится на первой строке кода.
+            выполнение остановится на первой строке кода
           </p>
         ) : (
           <>
-            {data.error && <pre className="debug-error">{data.error}</pre>}
-            {!isRunning && state !== "finished" && (
-              <pre className="debug-error">{message || "Сеанс прерван"}</pre>
-            )}
-            {pause && (
-              <>
-                <h3>Переменные</h3>
-                {pause.variables.length ? (
-                  <dl>
-                    {pause.variables.map(([name, value], i) => (
-                      <div key={i}>
-                        <dt>{name}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p>Пока нет значений</p>
-                )}
-                <h3>Стек вызовов</h3>
-                <code>
-                  {[...pause.stack]
-                    .reverse()
-                    .map((n) => (n === "<module>" ? "Программа" : n + "()"))
-                    .join("  →  ")}
-                </code>
-              </>
-            )}
-            <h3>Вывод</h3>
-            <pre>{data.output || "—"}</pre>
-            {waiting && data.prompt !== undefined && (
+            {frame.error && <pre className="debug-error">{frame.error}</pre>}
+            <DebugDetails
+              expanded={expanded}
+              toggle={(key) => action("expand", key)}
+              pause={pause ?? undefined}
+              output={frame.output}
+            />
+            {prompt !== null && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  resume();
+                  action("input", input);
                 }}
               >
                 <label>
-                  {data.prompt}
+                  {prompt}
                   <input
                     aria-label="Ввод"
-                    autoFocus
+                    autoFocus={!shared}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                   />
@@ -238,21 +454,102 @@ export default function PythonDebugger({
             )}
           </>
         )}
-        {!!points.length && (
-          <>
-            <h3>Точки останова</h3>
-            {points.map((n) => (
-              <button
-                key={n}
-                title="Убрать точку"
-                onClick={() => flip(view, n)}
-              >
-                {n} ×
-              </button>
-            ))}
-          </>
-        )}
       </div>
+      {!!points.length && (
+        <div className="debug-points">
+          <span>Точки останова</span>
+          {points.map((n) => (
+            <button
+              key={n}
+              title="Убрать точку"
+              onClick={() => action("point", n)}
+            >
+              {n} ×
+            </button>
+          ))}
+        </div>
+      )}
     </section>
+  );
+}
+
+type Expansion = { expanded: string[]; toggle?: (key: string) => void };
+function Variables({
+  items,
+  path = "",
+  expanded,
+  toggle,
+}: { items: Variable[]; path?: string } & Expansion) {
+  return (
+    <ul className="debug-tree">
+      {items.map(([name, value, children], i) => {
+        const key = path + "/" + i,
+          open = expanded.includes(key);
+        const content = (
+          <>
+            <span>{name}</span>
+            <b>{value}</b>
+          </>
+        );
+        return (
+          <li key={key}>
+            {children ? (
+              <button
+                type="button"
+                disabled={!toggle}
+                aria-expanded={open}
+                onClick={() => toggle?.(key)}
+              >
+                {content}
+              </button>
+            ) : (
+              <div>{content}</div>
+            )}
+            {children && open && (
+              <Variables
+                items={children}
+                path={key}
+                expanded={expanded}
+                toggle={toggle}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+function DebugDetails({
+  pause,
+  output,
+  expanded,
+  toggle,
+}: { pause?: Pause; output: string } & Expansion) {
+  return (
+    <>
+      {pause && (
+        <>
+          <h3>Переменные</h3>
+          {pause.variables.length ? (
+            <Variables
+              items={pause.variables}
+              expanded={expanded}
+              toggle={toggle}
+            />
+          ) : (
+            <p>Пока нет значений</p>
+          )}
+          <h3>Стек вызовов</h3>
+          <code>
+            {[...pause.stack]
+              .reverse()
+              .map((n) => (n === "<module>" ? "Программа" : n + "()"))
+              .join("  →  ")}
+          </code>
+        </>
+      )}
+      <h3>Вывод</h3>
+      <pre>{output || "—"}</pre>
+    </>
   );
 }
