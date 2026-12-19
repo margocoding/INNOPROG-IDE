@@ -1301,9 +1301,9 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
                   : desktopOutputLayout
                     ? `desktop-task-output-layout ${desktopOutputCollapsed ? "desktop-task-output-collapsed" : ""}`
                     : ""
-                : debugging ? "ide-debug-layout ide-console-split md:flex-row" : consoleMode ? "ide-console-split md:flex-row" : "md:flex-row"
+                : debugging ? "ide-debug-layout ide-console-split md:flex-row" : "ide-console-split md:flex-row"
             }`}
-            style={!desktopTaskMode && (consoleMode || debugging) ? {
+            style={!desktopTaskMode ? {
               "--ide-console-editor-share": `${editorWidth}fr`,
               "--ide-console-output-share": `${100 - editorWidth}fr`,
             } as React.CSSProperties : undefined}

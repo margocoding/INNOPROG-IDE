@@ -205,7 +205,7 @@
 @media (min-width: 768px) {
   .ide-debug-layout .python-debug {
     width: auto !important;
-    margin: 12px 12px 12px 0;
+    margin: 16px 16px 16px 0;
   }
 }
 @media (max-width: 767px) {

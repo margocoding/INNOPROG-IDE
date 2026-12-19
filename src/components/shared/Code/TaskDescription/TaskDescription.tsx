@@ -32,7 +32,18 @@ const TaskDescription: React.FC<TaskDescriptionProps> = ({
 	scrollSync,
 }) => {
 	const [height, setHeight] = useState<number | null>(null);
-	const panelHeight = height ?? (task?.illustration ? 260 : 200);
+	// Reserve room for the editor before opening the debugger. A manual resize wins.
+	const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
+	React.useEffect(() => {
+		if (!desktopSidebar) return;
+		const resize = () => setViewportHeight(window.innerHeight);
+		window.addEventListener("resize", resize);
+		return () => window.removeEventListener("resize", resize);
+	}, [desktopSidebar]);
+	const defaultHeight = task?.illustration ? 260 : 200;
+	const panelHeight = height ?? (desktopSidebar
+		? Math.min(defaultHeight, Math.max(64, viewportHeight - 350))
+		: defaultHeight);
 	const resizeStart = useRef<{ pointerId: number; y: number; height: number } | null>(null);
 	const scrollRef = useRef<HTMLDivElement | null>(null);
 	useTaskScrollSync(scrollRef, task ? scrollSync : undefined);
@@ -121,6 +132,7 @@ const TaskDescription: React.FC<TaskDescriptionProps> = ({
 									alt={task.illustration.alt}
 									decoding="async"
 									onLoad={event => event.currentTarget.classList.add("ready")}
+									onError={event => event.currentTarget.classList.add("failed")}
 								/>
 							)}
 							{lesson && !lesson.platformId

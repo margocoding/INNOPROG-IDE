@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.png" />
@@ -14,13 +14,20 @@
         const params = new URLSearchParams(location.search);
         const embedded = window.parent !== window &&
           (params.get("platform") === "app" || params.get("platforma") === "app");
+        const task = !params.get("roomId") && (params.get("task_id") || params.has("id-return"));
+        document.documentElement.classList.toggle("boot-task", Boolean(task));
+        document.documentElement.classList.toggle("boot-embedded", embedded);
         let theme = params.get("theme");
         try {
-          const task = params.has("task_id") && !params.has("roomId");
           const key = task ? "innoprog-task-panel-width" : "innoprog-editor-width";
           const saved = parseFloat(localStorage.getItem(key) || "");
           const width = saved > 0 && saved < 100 ? saved : task ? 38 : 50;
-          document.documentElement.style.setProperty("--boot-column", width + "%");
+          const style = document.documentElement.style;
+          if (task) style.setProperty("--boot-column", width + "%");
+          else {
+            style.setProperty("--boot-left", width + "fr");
+            style.setProperty("--boot-right", (100 - width) + "fr");
+          }
           if (!embedded && theme !== "light" && theme !== "dark") theme = localStorage.getItem("innoprog-task-ide-theme");
         } catch {
           // Fall back to the theme provided by the task page.
@@ -42,9 +49,14 @@
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root">
       <div role="status" aria-label="Загрузка редактора" class="ide-skeleton">
-        <div aria-hidden="true"><i></i><i></i><i></i></div>
-        <section aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></section>
-        <section aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></section>
+        <div class="boot-header"></div>
+        <div class="boot-description"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="boot-editor">
+          <div class="boot-tools"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="boot-code"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="boot-output"><i></i><i></i></div>
+        <div class="boot-actions"><i></i><i></i></div>
       </div>
     </div>
     <style>
@@ -180,11 +192,12 @@
             // Without persistent state an automatic retry could loop.
           }
           const root = document.getElementById("root");
-          if (!root || root.hasChildNodes()) return;
+          if (!root || (root.hasChildNodes() && !root.querySelector(":scope > .ide-skeleton"))) return;
           const retry = document.createElement("button");
           retry.textContent = "Не удалось загрузить редактор. Повторить";
           retry.onclick = () => window.location.reload();
-          root.appendChild(retry);
+          retry.className = "ide-retry";
+          root.replaceChildren(retry);
         };
 
         const api = {

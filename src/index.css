@@ -35,51 +35,6 @@ html.ide-loading-light .Toastify__close-button--dark {
   color: #413554;
 }
 
-.education-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  min-height: 100dvh;
-  background:
-    radial-gradient(circle at 50% 45%, rgba(156, 120, 255, 0.24), rgba(255, 255, 255, 0) 34%),
-    var(--boot-page);
-}
-
-.education-loader__logo {
-  display: block;
-  width: min(628px, 78%);
-  height: auto;
-  user-select: none;
-}
-
-.education-loader__bar {
-  width: min(320px, 58%);
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(70, 74, 106, 0.14);
-}
-
-.education-loader__bar-fill {
-  width: 92%;
-  transform-origin: left;
-  height: 100%;
-  border-radius: inherit;
-  background: #9c78ff;
-  animation: request-progress 300ms ease-out both;
-}
-
-.education-loader__bar { background: var(--boot-block); }
-@media (prefers-reduced-motion: reduce) {
-  .education-loader__bar-fill { animation: none; }
-}
-
 /* Keep icon-only dismiss controls circular regardless of inherited line height. */
 [role="dialog"] button[aria-label="Close"].rounded-full,
 .Toastify__close-button {

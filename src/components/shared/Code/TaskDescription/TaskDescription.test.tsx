@@ -248,6 +248,21 @@ for (i = 0; i &lt; 10; i++) {
 });
 
 describe("TaskDescription component", () => {
+	it("clears the illustration placeholder on failure and resets it for another source", () => {
+		const show = (src: string) => <TaskDescription task={{
+			id: 42, title: "Задача", description: "Условие", answers: [],
+			illustration: { src, alt: "Схема" },
+		}} />;
+		const { rerender } = render(show("/first.png"));
+		const image = () => screen.getByAltText("Схема");
+		fireEvent.error(image());
+		expect(image()).toHaveClass("failed");
+		rerender(show("/second.png"));
+		expect(image()).not.toHaveClass("failed");
+		fireEvent.load(image());
+		expect(image()).toHaveClass("ready");
+	});
+
 	it("drops the terminal period from the task title and keeps condition punctuation", () => {
 		render(<TaskDescription task={{
 			id: 810012,

@@ -355,5 +355,9 @@
 .task-markdown-placeholder span:nth-child(2) { width: min(78%, 420px); }
 .task-markdown-placeholder span:last-child { width: min(55%, 300px); }
 
-.task-description-illustration:not(.ready) { background: var(--boot-block); }
+.task-description-illustration:not(.ready, .failed) {
+  background: var(--boot-block);
+  border-radius: 12px;
+  color: transparent;
+}
 .task-description-illustration.ready { animation: reveal-image 250ms ease-out; }

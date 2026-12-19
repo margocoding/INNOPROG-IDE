@@ -1,11 +1,16 @@
 import { render, screen } from "@testing-library/react";
+import { readFileSync } from "fs";
 import Loader from "./Loader";
 
 describe("Loader", () => {
   it("shows connection progress and errors", () => {
     const { rerender } = render(<Loader />);
-    expect(screen.getByText("Подключение")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Подключение к комнате…");
+    const status = screen.getByRole("status", { name: "Подключение к комнате…" });
+    expect(status.textContent).toBe("");
+    const initial = new DOMParser().parseFromString(readFileSync("index.html", "utf8"), "text/html");
+    expect(status.innerHTML.replace(/>\s+</g, "><").trim()).toEqual(
+      initial.querySelector(".ide-skeleton")?.innerHTML.replace(/>\s+</g, "><").trim()
+    );
     rerender(<Loader message="Соединение потеряно" />);
     expect(screen.getByText("Ошибка подключения")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Соединение потеряно");

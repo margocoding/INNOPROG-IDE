@@ -370,15 +370,9 @@ body.light :is(.description-syntax, .task-description-code-block) .token.number 
   }
 }
 
-@media (max-width: 767px) {
-  .ide-task-debug .task-description-panel {
-    max-height: 23dvh;
-  }
-}
-
-@media (max-width: 767px) and (max-height: 570px) {
+@media (max-width: 767px) and (max-height: 420px) {
   /* Make room for debugger input when the on-screen keyboard opens. */
-  .ide-task-debug > .task-description-shell {
+  .ide-task-debug:has(.python-debug input:focus) > .task-description-shell {
     display: none;
   }
 }

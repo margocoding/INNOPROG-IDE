@@ -210,8 +210,9 @@ console.log("IDE startup diagnostics bootstrap ok");
   window.location.reload = () => reloads++;
   let button;
   context.document.getElementById = () => ({
-    hasChildNodes: () => !!button,
-    appendChild: child => { button = child; },
+    hasChildNodes: () => true,
+    querySelector: selector => !button && selector === ":scope > .ide-skeleton",
+    replaceChildren: child => { button = child; },
   });
   context.document.createElement = () => ({});
   const fail = src => windowListeners.get("error")[0]({ target: { tagName: "SCRIPT", type: "module", src } });

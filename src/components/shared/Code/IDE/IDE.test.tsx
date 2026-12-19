@@ -463,6 +463,9 @@ describe("IDE", () => {
     expect(mockOnSendCheck).toHaveBeenCalled();
     fireEvent.click(screen.getByText("resize"));
     expect(localStorage.getItem("innoprog-editor-width")).toBe("60");
+    const split = screen.getByTestId("editor").closest(".ide-console-split") as HTMLElement;
+    expect(split.style.getPropertyValue("--ide-console-editor-share")).toBe("60fr");
+    expect(split.style.getPropertyValue("--ide-console-output-share")).toBe("40fr");
     fireEvent.click(screen.getByText("change-code"));
     expect(screen.getByText("changed")).toBeInTheDocument();
   });
