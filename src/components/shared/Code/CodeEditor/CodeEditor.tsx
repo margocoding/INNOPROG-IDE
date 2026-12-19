@@ -1,5 +1,5 @@
 import "./CodeFileActions.css";
-import EditorTools, {toolsSlot, baseTools} from "./EditorTools";
+import EditorSearch, {toolsSlot, baseTools} from "./EditorSearch";
 import {formats,editOnly} from "./editorLanguage";
 import { editorLanguage } from "./editorLanguage";
 import { roomFocusLineField } from "../IDE/useRoomFocus";
@@ -55,7 +55,7 @@ import {
 import { lightEditorTheme } from "./lightEditorTheme";
 
 interface IProps {
-  roomSocket?:import("socket.io-client").Socket|null; standalone?:boolean;
+  standalone?:boolean;
   issue?:import("./diagnostics").Issue;
   scope?:string;
   lightTheme?: boolean;
@@ -238,7 +238,7 @@ function createIndentGuides(state: EditorState): DecorationSet {
 
 const CodeEditor: React.FC<IProps> = React.memo(
   ({
-    roomSocket, standalone, issue, scope, lightTheme = false,
+    standalone, issue, scope, lightTheme = false,
     onToggleTheme,
     value,
     onChange,
@@ -1579,7 +1579,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
             {displayedFileName}
           </span>
           <div className="code-editor-toolbar-actions ml-auto flex shrink-0 items-center gap-2">
-            <EditorTools room={roomSocket} teacher={isTeacher} key={JSON.stringify([scope,language])} view={activeView} language={language} light={lightTheme} workspace={sqliteWorkspace} issue={issue} restricted={Boolean(codeBefore || codeAfter || effectiveReadOnly)} />
+            <EditorSearch key={JSON.stringify([scope,language])} view={activeView} language={language} light={lightTheme} workspace={sqliteWorkspace} issue={issue} restricted={Boolean(codeBefore || codeAfter || effectiveReadOnly)} />
             <input
               ref={fileInputRef}
               type="file"

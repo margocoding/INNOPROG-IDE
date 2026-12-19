@@ -191,9 +191,6 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 								</section>
 							)}
 							{showPlainOutput && <section className="space-y-2">
-								{status === "error" && output && (
-									<strong className="ide-check-verdict block">Не удалось выполнить проверку</strong>
-								)}
 								{hasInputData && status !== "error" && programOutput === null && (
 									<div className="text-xs font-medium uppercase tracking-wide text-ide-text-secondary">
 										Вывод программы
@@ -210,9 +207,6 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 								>
 									{output || "Нет результата"}
 								</pre>
-								{status === "error" && output && (
-									<p className="text-sm">Проверьте сообщение об ошибке и попробуйте ещё раз</p>
-								)}
 							</section>}
 							{showSqlResults && sqlResults.map((result, index) => (
 								<SqlResultTable key={index} result={result} number={index + 1} />

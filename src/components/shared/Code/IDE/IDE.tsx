@@ -434,11 +434,15 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     - (selected?.code_before ? selected.code_before.split("\n").length : 0);
   const problem = useMemo(() => runtimeIssue(issue, offset), [issue, offset]);
   const errorLink = problem && problem.line <= (prefix + code).split("\n").length ? (
-    <button className="ide-error-link" type="button" onClick={() => {
+    <button className="ide-error-link" title="Перейти к строке в редакторе" type="button" onClick={() => {
       if (window.innerWidth < 768 || (desktopTaskMode && !desktopOutputLayout)) setActiveTab("editor");
       requestAnimationFrame(() => window.dispatchEvent(new Event("ide-focus-error")));
     }}>
-      Ошибка в строке {problem.line} ↗
+      <span>Ошибка в строке {problem.line}</span>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 5v6a4 4 0 0 1-4 4H4m5-5-5 5 5 5" />
+      </svg>
     </button>
   ) : null;
   const handleRunCode = async () => {
@@ -1243,7 +1247,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             } as React.CSSProperties : undefined}
           >
             <CodeEditorSection
-              roomSocket={joinedFocusSocket}
               standalone={standaloneEditor}
               issue={problem}
               scope={JSON.stringify([roomId, taskId, answer_id, lesson?.revision])}

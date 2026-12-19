@@ -1,3 +1,4 @@
+import { typingDiagnostics } from "./typingDiagnostics";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Compartment, EditorState, Prec } from "@codemirror/state";
@@ -5,10 +6,6 @@ import {
   EditorView,
   keymap,
   highlightSpecialChars,
-  highlightActiveLine,
-  highlightActiveLineGutter,
-  highlightWhitespace,
-  highlightTrailingWhitespace,
   rectangularSelection,
   crosshairCursor,
   drawSelection,
@@ -17,7 +14,6 @@ import {
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import {
   autocompletion,
-  startCompletion,
   completionKeymap,
   completionStatus,
   acceptCompletion,
@@ -25,12 +21,12 @@ import {
 import {
   searchKeymap,
   openSearchPanel,
+  searchPanelOpen,
+  closeSearchPanel,
   gotoLine,
-  highlightSelectionMatches,
   search,
 } from "@codemirror/search";
 import {
-  lintGutter,
   lintKeymap,
   setDiagnostics,
   setDiagnosticsEffect,
@@ -41,7 +37,7 @@ import {
 import { oneDark } from "@codemirror/theme-one-dark";
 import type { SqliteWorkspace } from "../../../../services/sqliteWorkspace";
 import { learning } from "./learning";
-import type { Socket } from "socket.io-client";
+import { searchPanel } from "./searchPanel";
 import type { Issue } from "./diagnostics";
 import { editorLanguage } from "./editorLanguage";
 import { lightEditorTheme } from "./lightEditorTheme";
@@ -57,18 +53,15 @@ export const baseTools = [
   sqlSlot.of([]),
   pythonSlot.of([]),
   jsonSlot.of([]),
-  highlightActiveLine(),
-  highlightActiveLineGutter(),
   bracketMatching(),
   indentOnInput(),
   highlightSpecialChars({ addSpecialChars: /[\u00a0\u202f\ufeff]/g }),
-  highlightSelectionMatches({ highlightWordAroundCursor: true }),
-  search({ top: true }),
+  search({ top: true, literal: true, createPanel: searchPanel }),
   EditorState.allowMultipleSelections.of(true),
   drawSelection(),
   rectangularSelection(),
   crosshairCursor(),
-  lintGutter(),
+  typingDiagnostics,
   keymap.of([{ key: "Mod-g", run: gotoLine }, ...searchKeymap, ...lintKeymap]),
   EditorState.phrases.of({
     "Fold line": "Свернуть блок",
@@ -92,17 +85,6 @@ export const baseTools = [
     "No diagnostics": "Ошибок нет",
   }),
 ];
-const defaults = { mode: "manual", spaces: false, tips: true };
-function settings() {
-  try {
-    return {
-      ...defaults,
-      ...JSON.parse(localStorage.getItem("ide.editor.v1") || "{}"),
-    } as typeof defaults;
-  } catch {
-    return defaults;
-  }
-}
 type Version = { code: string; time: string };
 function Comparison({
   original,
@@ -145,9 +127,7 @@ function Comparison({
   return <div className="ide-comparison" ref={host} />;
 }
 
-export default function EditorTools({
-  room,
-  teacher,
+export default function EditorSearch({
   view,
   language,
   light,
@@ -160,64 +140,23 @@ export default function EditorTools({
   light: boolean;
   workspace?: SqliteWorkspace;
   issue?: Issue;
-  room?: Socket | null;
-  teacher?: boolean;
   restricted: boolean;
 }) {
-  const [prefs, setPrefs] = useState(settings);
-  const [lessonMode, setLessonMode] = useState("");
-  const [roomError, setRoomError] = useState(false);
-  useEffect(() => {
-    setLessonMode("");
-    if (!room) return;
-    let active = true;
-    const sync = ({ mode }: { mode?: string }) => {
-      if (
-        active &&
-        mode &&
-        ["manual", "auto", "off", "personal"].includes(mode)
-      ) {
-        setLessonMode(mode === "personal" ? "" : mode);
-        setRoomError(false);
-      }
-    };
-    room.on("editorCompletion", sync);
-    room.emit("editorCompletionGet", {}, sync);
-    return () => {
-      active = false;
-      room.off("editorCompletion", sync);
-    };
-  }, [room]);
-  function changeMode(value: string) {
-    room
-      ?.timeout(4000)
-      .emit(
-        "editorCompletionSet",
-        { mode: value || "personal" },
-        (error: unknown, ack?: { ok: boolean }) =>
-          setRoomError(Boolean(error || !ack?.ok)),
-      );
-  }
-  const mode = lessonMode || prefs.mode;
-  const [python, setPython] = useState(false),
-    [status, report] = useState("");
   const [versions, save] = useState<Version[]>([]);
   const [comparison, compare] = useState<{ before: Version; after: string }>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const canPython = language === "py" && !restricted;
+  const canPython = language === "py";
   useEffect(() => {
     if (!view) return;
-    try {
-      localStorage.setItem("ide.editor.v1", JSON.stringify(prefs));
-    } catch {}
-    const enabled = mode !== "off" && !view.state.readOnly;
+    const enabled = !view.state.readOnly;
     view.dispatch({
       effects: toolsSlot.reconfigure([
-        learning(language, prefs.tips, enabled),
+        learning(language, true, enabled),
         enabled
           ? [
               autocompletion({
-                activateOnTyping: mode === "auto",
+                activateOnTyping: true,
+                maxRenderedOptions: 40,
                 defaultKeymap: false,
               }),
               Prec.highest(
@@ -233,12 +172,9 @@ export default function EditorTools({
               ),
             ]
           : [],
-        prefs.spaces
-          ? [highlightWhitespace(), highlightTrailingWhitespace()]
-          : [],
       ]),
     });
-  }, [prefs, view, language, mode]);
+  }, [view, language]);
   useEffect(() => {
     if (!view || language !== "json") return;
     let active = true;
@@ -288,22 +224,22 @@ export default function EditorTools({
     };
   }, [view, language, workspace]);
   useEffect(() => {
-    if (!view || !canPython || !python) return;
+    if (!view || !canPython) return;
     let active = true,
       stop: (() => void) | undefined;
-    report("Загрузка…");
+
     import("./pythonClient")
       .then((m) => {
-        if (active) stop = m.connect(view, pythonSlot, report);
+        if (active) stop = m.connect(view, pythonSlot, restricted);
       })
       .catch(() => {
-        if (active) report("Не удалось запустить анализ");
+        if (active) console.warn("Не удалось загрузить Pyright");
       });
     return () => {
       active = false;
       stop?.();
     };
-  }, [view, canPython, python]);
+  }, [view, canPython, restricted]);
   useEffect(() => {
     if (!view) return;
     const p = issue;
@@ -364,35 +300,32 @@ export default function EditorTools({
     const timer = setInterval(snapshot, 30000);
     return () => clearInterval(timer);
   }, [view]);
-  function action(fn: (v: EditorView) => unknown) {
-    const selection = view?.state.selection;
-    dialog.current?.close();
-    if (view && selection) {
-      const doc = view.state.doc;
-      view.focus();
-      const run = () => {
-        if (!view.dom.isConnected || !view.hasFocus) return;
-        if (view.state.doc === doc)
-          view.dispatch({ selection, scrollIntoView: true });
-        fn(view);
-      };
-      // Mobile Chrome restores the DOM caret asynchronously after dismissing a dialog.
-      if (navigator.maxTouchPoints) window.setTimeout(run, 80);
-      else run();
-    }
-  }
+  useEffect(() => {
+    if (!view) return;
+    const history = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === "KeyH") {
+        e.preventDefault();
+        snapshot();
+        dialog.current?.showModal();
+      }
+    };
+    view.dom.addEventListener("keydown", history);
+    return () => view.dom.removeEventListener("keydown", history);
+  }, [view]);
   const now = view?.state.doc.toString() || "";
   return (
     <>
       <button
         className="code-file-action-button"
         type="button"
-        aria-label="Инструменты редактора"
-        title="Инструменты редактора"
+        aria-label="Поиск и замена"
+        title="Поиск и замена (Ctrl / ⌘ F)"
         onClick={() => {
-          snapshot();
-          compare(undefined);
-          dialog.current?.showModal();
+          if (!view) return;
+          if (searchPanelOpen(view.state)) {
+            closeSearchPanel(view);
+            view.focus();
+          } else openSearchPanel(view);
         }}
       >
         <svg
@@ -404,18 +337,17 @@ export default function EditorTools({
           strokeWidth="1.8"
           strokeLinecap="round"
         >
-          <path d="M3 7h3m6 0h9M3 17h9m6 0h3" />
-          <circle cx="9" cy="7" r="3" />
-          <circle cx="15" cy="17" r="3" />
+          <circle cx="10.5" cy="10.5" r="6.8" />
+          <path d="m16 16 5 5" />
         </svg>
       </button>
       {createPortal(
         <dialog
           ref={dialog}
           className={
-            "ide-tools " + (light ? "day " : "") + (comparison ? "wide" : "")
+            "ide-history " + (light ? "day " : "") + (comparison ? "wide" : "")
           }
-          aria-label="Инструменты редактора"
+          aria-label="Версии кода"
           onClose={() => compare(undefined)}
           onClick={(e) => {
             if (e.target === dialog.current) dialog.current.close();
@@ -426,7 +358,7 @@ export default function EditorTools({
               <strong>
                 {comparison
                   ? "Изменения с " + comparison.before.time
-                  : "Инструменты редактора"}
+                  : "Версии кода"}
               </strong>
               <button
                 type="button"
@@ -448,106 +380,8 @@ export default function EditorTools({
               </>
             ) : (
               <>
-                <div className="ide-tool-grid">
-                  <button onClick={() => action(openSearchPanel)}>
-                    Найти и заменить <small>Ctrl / ⌘ F</small>
-                  </button>
-                  <button onClick={() => action(gotoLine)}>
-                    К строке <small>Ctrl / ⌘ G</small>
-                  </button>
-                </div>
-                {roomError && (
-                  <small role="alert">
-                    Не удалось обновить настройки комнаты
-                  </small>
-                )}
-                {room && teacher && (
-                  <label>
-                    Подсказки для класса
-                    <select
-                      value={lessonMode || ""}
-                      onChange={(e) => changeMode(e.target.value)}
-                    >
-                      <option value="">Личный выбор</option>
-                      <option value="manual">По запросу</option>
-                      <option value="auto">Автоматически</option>
-                      <option value="off">Выключено</option>
-                    </select>
-                  </label>
-                )}
-                {lessonMode ? (
-                  <small>
-                    Преподаватель выбрал режим «
-                    {mode === "manual"
-                      ? "По запросу"
-                      : mode === "auto"
-                        ? "Автоматически"
-                        : "Выключено"}
-                    ».
-                  </small>
-                ) : (
-                  <label>
-                    Автодополнение
-                    <select
-                      value={prefs.mode}
-                      onChange={(e) =>
-                        setPrefs({ ...prefs, mode: e.target.value })
-                      }
-                    >
-                      <option value="manual">По запросу</option>
-                      <option value="auto">Автоматически</option>
-                      <option value="off">Выключено</option>
-                    </select>
-                  </label>
-                )}
-                {mode !== "off" && !view?.state.readOnly && (
-                  <button onClick={() => action(startCompletion)}>
-                    Показать подсказки <small>Ctrl + Space</small>
-                  </button>
-                )}
-                <label>
-                  Справка при наведении
-                  <input
-                    type="checkbox"
-                    checked={prefs.tips}
-                    onChange={() => setPrefs({ ...prefs, tips: !prefs.tips })}
-                  />
-                </label>
-                <label>
-                  Показывать пробелы
-                  <input
-                    type="checkbox"
-                    checked={prefs.spaces}
-                    onChange={() =>
-                      setPrefs({ ...prefs, spaces: !prefs.spaces })
-                    }
-                  />
-                </label>
-                {canPython && (
-                  <>
-                    <label>
-                      Анализ Python в браузере
-                      <input
-                        type="checkbox"
-                        checked={python}
-                        onChange={() => setPython(!python)}
-                      />
-                    </label>
-                    {python && (
-                      <small>
-                        Pyright — {status}. F12 — определение, Shift + F12 —
-                        ссылки, F2 — переименовать.
-                      </small>
-                    )}
-                  </>
-                )}
                 <small>
-                  Ctrl / ⌘ D выделяет следующее совпадение. Alt + выделение
-                  мышью выбирает прямоугольную область.
-                </small>
-                <h3>Версии кода</h3>
-                <small>
-                  Снимки каждые 30 секунд и при открытии меню. До 20 версий в
+                  Снимки каждые 30 секунд и при открытии истории. До 20 версий в
                   памяти редактора, до 150 000 символов каждая.
                 </small>
                 {versions
@@ -568,7 +402,7 @@ export default function EditorTools({
                   ))}
                 {!versions.some((v) => v.code !== now) && (
                   <small>
-                    Измените код и откройте меню снова для сравнения.
+                    Измените код и откройте историю снова для сравнения.
                   </small>
                 )}
               </>

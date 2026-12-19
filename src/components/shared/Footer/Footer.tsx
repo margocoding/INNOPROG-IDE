@@ -192,7 +192,7 @@ const Footer: React.FC<FooterProps> = ({
                 setStatus("idle");
               }}
               color={hasTask ? "danger" : "default"}
-              className={hasTask ? "ide-footer-retry w-full text-white" : "w-full"}
+              className={hasTask ? "ide-footer-retry w-full text-white" : "ide-footer-back w-full"}
             >
               <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
