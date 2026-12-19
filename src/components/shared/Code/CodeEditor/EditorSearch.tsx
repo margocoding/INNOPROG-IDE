@@ -1,3 +1,4 @@
+import { HistoryRoom, RoomVersions } from "./RoomVersions";
 import { typingDiagnostics } from "./typingDiagnostics";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -142,6 +143,8 @@ export default function EditorSearch({
   issue?: Issue;
   restricted: boolean;
 }) {
+  const inRoom = !!React.useContext(HistoryRoom);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, save] = useState<Version[]>([]);
   const [comparison, compare] = useState<{ before: Version; after: string }>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -295,23 +298,26 @@ export default function EditorSearch({
     );
   }
   useEffect(() => {
-    if (!view) return;
+    if (!view || inRoom) return;
     snapshot();
     const timer = setInterval(snapshot, 30000);
     return () => clearInterval(timer);
-  }, [view]);
+  }, [view, inRoom]);
   useEffect(() => {
     if (!view) return;
     const history = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === "KeyH") {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === "KeyH") {
+        // On macOS CodeMirror binds Ctrl-Alt-H to deleteGroupBackward.
+        e.stopPropagation();
         e.preventDefault();
-        snapshot();
+        if (!inRoom) snapshot();
+        setHistoryOpen(true);
         dialog.current?.showModal();
       }
     };
-    view.dom.addEventListener("keydown", history);
-    return () => view.dom.removeEventListener("keydown", history);
-  }, [view]);
+    view.dom.addEventListener("keydown", history, true);
+    return () => view.dom.removeEventListener("keydown", history, true);
+  }, [view, inRoom]);
   const now = view?.state.doc.toString() || "";
   return (
     <>
@@ -348,7 +354,10 @@ export default function EditorSearch({
             "ide-history " + (light ? "day " : "") + (comparison ? "wide" : "")
           }
           aria-label="Версии кода"
-          onClose={() => compare(undefined)}
+          onClose={() => {
+            setHistoryOpen(false);
+            compare(undefined);
+          }}
           onClick={(e) => {
             if (e.target === dialog.current) dialog.current.close();
           }}
@@ -368,8 +377,21 @@ export default function EditorSearch({
                 ✕
               </button>
             </header>
+            {historyOpen && inRoom && (
+              <div className="ide-room-versions" hidden={!!comparison}>
+                <RoomVersions
+                  onCompare={(before) => {
+                    if (view)
+                      compare({ before, after: view.state.doc.toString() });
+                  }}
+                />
+              </div>
+            )}
             {comparison ? (
               <>
+                {comparison.before.code === comparison.after && (
+                  <small>Совпадает с текущим кодом</small>
+                )}
                 <Comparison
                   original={comparison.before.code}
                   current={comparison.after}
@@ -378,7 +400,7 @@ export default function EditorSearch({
                 />
                 <button onClick={() => compare(undefined)}>← К версиям</button>
               </>
-            ) : (
+            ) : inRoom ? null : (
               <>
                 {versions
                   .filter((v) => v.code !== now)

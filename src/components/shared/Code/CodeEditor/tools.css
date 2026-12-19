@@ -586,3 +586,21 @@
 .code-editor-surface .cm-lintPoint-error {
   display: none;
 }
+
+.ide-room-versions:not([hidden]) {
+  display: grid;
+  gap: 7px;
+  max-height: 65dvh;
+  overflow: auto;
+}
+.ide-room-versions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.ide-version-date {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}

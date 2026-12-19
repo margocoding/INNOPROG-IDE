@@ -48,6 +48,21 @@ describe("CodeEditor", () => {
     );
   });
 
+  it("opens history before the macOS delete-group shortcut can change code", () => {
+    const { container } = render(<CodeEditor {...props} language="py" />);
+    const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+    const modal = document.querySelector<HTMLDialogElement>(".ide-history")!;
+    modal.showModal = jest.fn();
+    const handler = jest.fn();
+    view.contentDOM.addEventListener("keydown", handler);
+    act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+    const before = view.state.doc.toString();
+    fireEvent.keyDown(view.contentDOM, { ctrlKey: true, altKey: true, key: "h", code: "KeyH" });
+    expect(modal.showModal).toHaveBeenCalledTimes(1);
+    expect(handler).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe(before);
+  });
+
   it.each([false,true])("replaces matches only inside editable code, room=%s", (room) => {
     const saved = new Y.Doc();
     saved.getText("codemirror").insert(0, "x = 0\nx += x\nprint(x)");

@@ -1,3 +1,4 @@
+import { HistoryRoom } from "../CodeEditor/RoomVersions";
 import { editOnly } from "../CodeEditor/editorLanguage";
 import { runtimeIssue } from "../CodeEditor/diagnostics";
 import { useEditorTheme, setEditorTheme } from "../../../../utils/editorTheme";
@@ -226,6 +227,10 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     ? (globalThis.crypto?.randomUUID?.() || `ide-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     : null), [suppliedAnswerId, taskId]);
   const roomId = searchParams.get("roomId");
+  const historySocket = webSocketData?.isJoinedRoom ? webSocketData.socket : null;
+  const historyRoom = useMemo(() => roomId ? {
+    roomId, telegramId, socket: historySocket, lessonRevision: lesson?.revision ?? 0,
+  } : null, [roomId, telegramId, historySocket, lesson?.revision]);
   const sqliteWorkspace = useMemo(() => roomId || taskId ? undefined : new SqliteWorkspace(), [roomId, taskId]);
   useEffect(() => {
     if (!sqliteWorkspace || language !== Language.SQL) return;
@@ -1246,6 +1251,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               "--ide-console-output-share": `${100 - editorWidth}fr`,
             } as React.CSSProperties : undefined}
           >
+            <HistoryRoom.Provider value={historyRoom}>
             <CodeEditorSection
               standalone={standaloneEditor}
               issue={problem}
@@ -1281,6 +1287,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
                 webSocketData?.isTeacher && !webSocketData?.isSessionReplaced
               )}
             />
+            </HistoryRoom.Provider>
 
             {desktopTaskMode && activeTab === "output" ? (
               <Resizer
