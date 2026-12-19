@@ -135,10 +135,10 @@
   }
 }
 .code-editor-surface .cm-panels-top:has(.ide-search),
-.code-editor-surface .cm-panels-bottom:has(.cm-goto-line, .cm-lsp-reference-panel) {
+.code-editor-surface .cm-panels-bottom:has(.cm-goto-line, .cm-lsp-rename-panel, .cm-lsp-reference-panel) {
   border: 0;
 }
-.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, :has(> .cm-lsp-reference-panel)) {
+.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, .cm-lsp-rename-panel, :has(> .cm-lsp-reference-panel)) {
   --edge: #ffffff26;
   --input: #161921;
   --muted: #b3b9c9;
@@ -151,14 +151,14 @@
     sans-serif;
   container-type: inline-size;
 }
-.ide-task-light .code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, :has(> .cm-lsp-reference-panel)) {
+.ide-task-light .code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, .cm-lsp-rename-panel, :has(> .cm-lsp-reference-panel)) {
   --edge: #dedbe9;
   --input: #fff;
   --muted: #6b6581;
   color: #302b45;
   background: #f7f5fb;
 }
-.code-editor-surface .cm-panel.cm-goto-line {
+.code-editor-surface .cm-panel:is(.cm-goto-line, .cm-lsp-rename-panel) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -166,8 +166,8 @@
   border-top: 1px solid var(--edge);
   border-bottom: 0;
 }
-.code-editor-surface .cm-goto-line form,
-.code-editor-surface .cm-goto-line label {
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) form,
+.code-editor-surface .cm-panel:is(.cm-goto-line, .cm-lsp-rename-panel) label {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -177,22 +177,25 @@
   font: inherit;
   font-weight: 500;
 }
-.code-editor-surface .cm-goto-line label::before {
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) label::before {
   content: "";
   width: 17px;
   height: 17px;
   background: #9c78ff;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16M4 19h16M3 12h6m-3-3 3 3-3 3m7-3h7'/%3E%3C/svg%3E") center/contain no-repeat;
 }
-.code-editor-surface .cm-goto-line input {
+.code-editor-surface .cm-lsp-rename-panel label::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 20h8M16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4'/%3E%3C/svg%3E");
+}
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) input {
   color: inherit;
   font-variant-numeric: tabular-nums;
 }
-.code-editor-surface .cm-goto-line input::selection {
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) input::selection {
   color: #fff;
   background: #9c78ff;
 }
-.code-editor-surface .cm-goto-line button {
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) button {
   position: static;
   height: 32px;
   border-radius: 9px;
@@ -202,7 +205,7 @@
   font: inherit;
   font-weight: 600;
 }
-.code-editor-surface .cm-goto-line .cm-dialog-close,
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) .cm-dialog-close,
 .code-editor-surface .cm-lsp-reference-panel + .cm-dialog-close {
   width: 32px;
   padding: 0;
@@ -210,21 +213,31 @@
   color: var(--muted);
   font: 20px/1 system-ui, sans-serif;
 }
-.code-editor-surface .cm-goto-line .cm-dialog-close:hover,
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) .cm-dialog-close:hover,
 .code-editor-surface .cm-lsp-reference-panel + .cm-dialog-close:hover {
   background: #9c78ff20;
   color: inherit;
 }
 @container (max-width: 350px) {
-  .code-editor-surface .cm-goto-line label::before {
+  .code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) label::before {
     display: none;
   }
-  .code-editor-surface .cm-goto-line form,
-  .code-editor-surface .cm-goto-line label {
+  .code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) form,
+  .code-editor-surface .cm-panel:is(.cm-goto-line, .cm-lsp-rename-panel) label {
     gap: 6px;
   }
-  .code-editor-surface .cm-goto-line .cm-button {
+  .code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) .cm-button {
     padding: 0 9px;
+  }
+}
+@container (max-width: 386px) {
+  .code-editor-surface .cm-lsp-rename-panel form {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .code-editor-surface .cm-lsp-rename-panel .cm-dialog-close {
+    align-self: flex-start;
   }
 }
 .ide-search > div:not([hidden]) {
@@ -236,7 +249,7 @@
   margin-top: 6px;
   padding-left: 34px;
 }
-.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line) input {
+.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, .cm-lsp-rename-panel) input {
   flex: 1;
   min-width: 0;
   width: 0;
@@ -259,8 +272,8 @@
 .ide-search span:not(:empty) {
   padding: 0 4px;
 }
-.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line) input:focus,
-.code-editor-surface .cm-goto-line button:focus-visible,
+.code-editor-surface .cm-panel:is(.ide-search, .cm-goto-line, .cm-lsp-rename-panel) input:focus,
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) button:focus-visible,
 .ide-search button:focus-visible {
   border-color: #9c78ff;
   box-shadow: 0 0 0 2px #9c78ff27;
@@ -306,13 +319,13 @@
   background: var(--input);
 }
 .ide-search > div + div button:last-child,
-.code-editor-surface .cm-goto-line .cm-button {
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) .cm-button {
   background: #9c78ff;
   color: #ffffff;
   border-color: transparent;
 }
 .ide-search > div + div button:last-child:hover:not(:disabled),
-.code-editor-surface .cm-goto-line .cm-button:hover {
+.code-editor-surface :is(.cm-goto-line, .cm-lsp-rename-panel) .cm-button:hover {
   filter: brightness(0.95);
 }
 @container (max-width:370px) {
@@ -437,6 +450,10 @@
   box-shadow:
     0 10px 32px #21193820,
     0 2px 6px #2119380d;
+}
+.code-editor-surface .cm-editor .cm-tooltip:is(.cm-tooltip-lint, :has(.cm-diagnostic)) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 .code-editor-surface .cm-editor .cm-tooltip-autocomplete > ul {
   min-width: min(280px, 86vw);
