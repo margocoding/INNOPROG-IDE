@@ -219,6 +219,7 @@ export const useWebSocket = ({
         Map<
             string,
             {
+                editing?: boolean;
                 line?: number;
                 column?: number;
                 selectionStart?: { line: number; column: number };
@@ -1464,6 +1465,7 @@ export const useWebSocket = ({
                 eventData.currentSelections.forEach((selection: any) => {
                     if (selection.telegramId && !isSelfId(selection.telegramId)) {
                         selectionsMap.set(selection.telegramId, {
+                            editing: selection.editing === true,
                             line: selection.line,
                             column: selection.column,
                             selectionStart: selection.selectionStart,
@@ -1549,6 +1551,7 @@ export const useWebSocket = ({
             eventData.selections.forEach((selection: any) => {
                 if (selection.telegramId && !isSelfId(selection.telegramId)) {
                     newSelections.set(selection.telegramId, {
+                        editing: selection.editing === true,
                         line: selection.line,
                         column: selection.column,
                         selectionStart: selection.selectionStart,
@@ -2041,6 +2044,7 @@ export const useWebSocket = ({
 
     const sendSelection = useCallback(
         (selectionData: {
+            editing?: boolean;
             line?: number;
             column?: number;
             selectionStart?: { line: number; column: number };

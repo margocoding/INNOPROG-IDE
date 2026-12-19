@@ -1,3 +1,4 @@
+import { localDraft, remoteDrafts } from "./typingDiagnostics";
 import "./CodeFileActions.css";
 import EditorSearch, {toolsSlot, baseTools} from "./EditorSearch";
 import {formats,editOnly} from "./editorLanguage";
@@ -69,6 +70,7 @@ interface IProps {
   sqliteWorkspace?: SqliteWorkspace;
   setCurrentCode: (val: string) => void;
   sendSelection?: (selectionData: {
+    editing?: boolean;
     line?: number;
     column?: number;
     selectionStart?: { line: number; column: number };
@@ -79,6 +81,7 @@ interface IProps {
   selections?: Map<
     string,
     {
+      editing?: boolean;
       line?: number;
       column?: number;
       username?: string;
@@ -314,6 +317,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
     const pendingCodeUpdateRef = useRef<Uint8Array | null>(null);
     const pendingSelectionRef = useRef<
       | {
+          editing?: boolean;
           line?: number;
           column?: number;
           selectionStart?: { line: number; column: number };
@@ -514,6 +518,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
 
     const scheduleSelectionSend = (
       selectionData: {
+        editing?: boolean;
         line?: number;
         column?: number;
         selectionStart?: { line: number; column: number };
@@ -558,6 +563,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
       if (!editor.current) return;
 
       const decorations: any[] = [];
+      const writing: number[] = [];
       const doc = editor.current.state.doc;
 
       if (selections && selections.size > 0) {
@@ -566,6 +572,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
           if (telegramId === myTelegramId) {
             return;
           }
+          if (selectionData.editing && selectionData.line) writing.push(selectionData.line);
           try {
             if (
               selectionData.selectionStart &&
@@ -704,7 +711,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
       // обновляем редактор
       const decoSet = Decoration.set(decorations, true);
       editor.current.dispatch({
-        effects: replaceSelectionsEffect.of(decoSet),
+        effects: [replaceSelectionsEffect.of(decoSet), remoteDrafts.of(writing)],
       });
     }, [editor, selections, myTelegramId]);
 
@@ -1147,7 +1154,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
             }
 
             // === 2. Обновление курсора / выделения ===
-            if (update.selectionSet && sendSelectionRef.current) {
+            if ((update.selectionSet || hasUserEdit) && sendSelectionRef.current) {
               if (!update.view.hasFocus) {
                 return;
               }
@@ -1194,19 +1201,16 @@ const CodeEditor: React.FC<IProps> = React.memo(
                   const columnNumber = selection.head - line.from;
 
                   // если до этого было выделение → сбрасываем
-                  if (hadTextSelection.current) {
-                    scheduleSelectionSend({
-                      line: lineNumber,
-                      column: columnNumber,
-                      clearSelection: true,
-                    });
-                    hadTextSelection.current = false;
-                  } else {
-                    scheduleSelectionSend({
-                      line: lineNumber,
-                      column: columnNumber,
-                    });
-                  }
+                  const editing = localDraft(update.state);
+                  const changed = editing !== localDraft(update.startState) ||
+                    update.startState.doc.lineAt(update.startState.selection.main.head).number !== lineNumber;
+                  scheduleSelectionSend({
+                    line: lineNumber,
+                    column: columnNumber,
+                    editing,
+                    ...(hadTextSelection.current ? { clearSelection: true } : {}),
+                  }, changed);
+                  hadTextSelection.current = false;
                 }
               } catch (error) {
                 console.error("Error sending selection:", error);

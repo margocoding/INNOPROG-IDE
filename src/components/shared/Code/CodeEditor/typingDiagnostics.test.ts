@@ -1,6 +1,6 @@
 import { EditorState } from "@codemirror/state";
 import { diagnosticCount, setDiagnostics } from "@codemirror/lint";
-import { typingDiagnostics } from "./typingDiagnostics";
+import { remoteDrafts, typingDiagnostics } from "./typingDiagnostics";
 
 function startTyping() {
   const state = EditorState.create({
@@ -65,4 +65,46 @@ test("Enter allows the parser to mark the next blank line", () => {
     setDiagnostics(state, [{ ...error, from: 9, to: 9 }]),
   ).state;
   expect(diagnosticCount(state)).toBe(1);
+});
+
+test("remote typing hides only the participant's draft and restores the current report", () => {
+  let state = startTyping();
+  state = state.update(
+    setDiagnostics(state, [{ ...error, from: 0, to: 1 }, error]),
+  ).state;
+  state = state.update({ effects: remoteDrafts.of([1]) }).state;
+  expect(diagnosticCount(state)).toBe(0);
+  state = state.update({ effects: remoteDrafts.of([]) }).state;
+  expect(diagnosticCount(state)).toBe(1);
+  state = state.update({ selection: { anchor: 0 } }).state;
+  expect(diagnosticCount(state)).toBe(2);
+});
+
+test("finishing a remote edit does not revive an error on the corrected line", () => {
+  let state = EditorState.create({
+    doc: "x\nhey = ",
+    extensions: typingDiagnostics,
+  });
+  state = state.update({ effects: remoteDrafts.of([2]) }).state;
+  state = state.update(setDiagnostics(state, [error])).state;
+  state = state.update({ changes: { from: 8, insert: "5" } }).state;
+  state = state.update({ effects: remoteDrafts.of([]) }).state;
+  expect(diagnosticCount(state)).toBe(0);
+});
+
+test("an indented draft suppresses the missing body marker but not a name error", () => {
+  let state = EditorState.create({
+    doc: "if x:\n    ",
+    extensions: typingDiagnostics,
+  });
+  state = state.update({ effects: remoteDrafts.of([2]) }).state;
+  state = state.update(
+    setDiagnostics(state, [
+      { ...error, from: 3, to: 4 },
+      { ...error, from: 5, to: 5 },
+    ]),
+  ).state;
+  expect(diagnosticCount(state)).toBe(1);
+  state = state.update({ effects: remoteDrafts.of([]) }).state;
+  expect(diagnosticCount(state)).toBe(2);
 });
