@@ -1684,7 +1684,10 @@ const CodeEditor: React.FC<IProps> = React.memo(
                   ? [
                       { key: Language.DOCKERFILE, label: "Dockerfile" },
                       { key: Language.YAML, label: "YAML" },
-                      ...(standalone ? Object.entries(formats).map(([key,label])=>({key,label})) : []),
+                      // Keep imported stylesheets readable, but offer HTML for new pages.
+                      ...(standalone ? Object.entries(formats)
+                        .filter(([key]) => key !== Language.CSS || language === Language.CSS)
+                        .map(([key, label]) => ({key, label})) : []),
                     ]
                   : []),
               ]}
