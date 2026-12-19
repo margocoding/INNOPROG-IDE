@@ -121,6 +121,10 @@ export default function PythonDebugger({
     }
   }
   const ready = state === "idle" || stale;
+  const activity = state === "connecting" ? "Подключение"
+    : state === "starting" ? "Запуск Python"
+    : state === "stopping" ? "Остановка"
+    : "Выполнение";
   const status = stale
     ? "Код изменился. Начните заново"
     : data.error
@@ -130,7 +134,7 @@ export default function PythonDebugger({
         : waiting
           ? "Ожидание ввода"
           : isRunning
-            ? "Выполнение"
+            ? activity
             : ready
               ? "Готово к запуску"
               : stopped
@@ -282,6 +286,7 @@ export function DebugPanel({
     prompt,
   } = frame;
   const waiting = isRunning && !!pause;
+  const showProgress = isRunning && !ready && !pause && prompt === null && !frame.error;
   const [input, setInput] = useState("");
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => setInput(""), [prompt]);
@@ -418,11 +423,14 @@ export function DebugPanel({
         )}
       </div>
       <div className="debug-body" ref={body}>
-        <div role="status">{status}</div>
+        <div role="status">
+          {status}
+          {showProgress && <span className="debug-spinner" aria-hidden="true" />}
+        </div>
         {ready ? (
           <p>
-            Нажмите на номер строки, чтобы поставить точку останова. Без точек
-            выполнение остановится на первой строке кода
+            Нажмите на номер строки, чтобы поставить точку остановки. Если точек
+            нет, отладчик остановится на первой строке кода
           </p>
         ) : (
           <>
@@ -463,7 +471,7 @@ export function DebugPanel({
       </div>
       {!!points.length && (
         <div className="debug-points">
-          <span>Точки останова</span>
+          <span>Точки остановки</span>
           {points.map((n) => (
             <button
               key={n}

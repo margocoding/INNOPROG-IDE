@@ -1,7 +1,29 @@
+/* Diagnostics and breakpoints share a slot. The line number owns the click. */
+:is(.ide-debug-ready, .ide-debug-observer) .cm-gutters {
+  --marker-slot: 24px;
+}
+:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint {
+  width: var(--marker-slot);
+  margin-right: calc(-1 * var(--marker-slot));
+  pointer-events: none;
+  z-index: 1;
+}
+:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint .cm-gutterElement {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint .ide-breakpoint .cm-lint-marker {
+  visibility: hidden;
+}
+:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint .cm-lint-marker {
+  width: 14px;
+  height: 14px;
+}
 :is(.ide-debug-ready, .ide-debug-observer) .cm-lineNumbers .cm-gutterElement {
   position: relative;
   cursor: pointer;
-  padding-left: 23px !important;
+  padding-left: var(--marker-slot) !important;
 }
 .ide-debug-observer .cm-lineNumbers .cm-gutterElement.ide-breakpoint::before,
 .ide-debug-ready
@@ -9,9 +31,9 @@
   .cm-gutterElement:is(.ide-breakpoint, :hover)::before {
   position: absolute;
   content: "";
-  left: 0;
+  left: calc(var(--marker-slot) / 2);
   top: 50%;
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -108,7 +130,26 @@
   padding: 16px;
   overflow-wrap: anywhere;
 }
+.debug-spinner {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 2px solid #9c78ff40;
+  border-top-color: #9c78ff;
+  border-right-color: #9c78ff;
+  border-radius: 50%;
+  animation: debug-spin 750ms linear infinite;
+}
+@keyframes debug-spin {
+  to { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .debug-spinner { animation: none; }
+}
 .debug-body [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   border-left: 3px solid #9c78ff;
   padding-left: 10px;
   font-weight: 600;
