@@ -385,3 +385,31 @@ test.each(['input','eof','interrupt','stop'] as const)('diagnostics retain their
   act(()=>ws.event({type:'finished',result:true,exit_code:0}));
   expect(result.current.outputChunks).toEqual([{stream:'stderr',text:'warning\n'}]);
 });
+
+test('debug timing isolates stages, omits private data and ignores user think time', async () => {
+  const original = global.fetch;
+  const post = jest.fn().mockResolvedValue({});
+  global.fetch = post;
+  jest.useFakeTimers();
+  try {
+    const {result, unmount} = renderHook(() => useConsoleExecution());
+    await act(async () => { await result.current.start('secret', 'py', 'debug'); });
+    const ws = Socket.instances[0];
+    act(() => {
+      ws.onopen();
+      ws.event({type:'ready', seconds:30});
+      jest.advanceTimersByTime(5100);
+      ws.event({type:'state', state:'starting'});
+      ws.event({type:'state', state:'running'});
+      ws.event({type:'output', data:'private'});
+      jest.advanceTimersByTime(6000);
+      result.current.send('input', 'hidden');
+      ws.event({type:'output', data:'private'});
+    });
+    unmount();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(post.mock.calls)).not.toMatch(/secret|opaque|private|hidden/);
+    expect(post.mock.calls[0][1].body).toContain('waiting');
+    expect(JSON.parse(post.mock.calls[1][1].body).events).toContainEqual({event:'sandbox',durationMs:5100});
+  } finally { global.fetch = original; jest.useRealTimers(); }
+});
