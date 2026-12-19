@@ -316,7 +316,7 @@ export default function PythonDebugger({
       frame={frame}
       action={action}
       language={language}
-      remaining={compiled && isRunning ? remaining : 0}
+      remaining={compiled && isRunning && remaining <= 180 ? remaining : 0}
       shared={!!publish}
       width={width}
     />
