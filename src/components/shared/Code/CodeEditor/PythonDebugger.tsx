@@ -11,27 +11,41 @@ import {
   breakpoints,
   debugListener,
   debugProgram,
+  debugLanguage,
   flip,
   pausedLine,
   readEvents,
 } from "./debugger";
+import { compiledDebug } from "./compiledDebug";
 import "./debug.css";
 
 export default function PythonDebugger({
   view,
+  language,
   width,
   onClose,
   handler,
   publish,
 }: {
   view: EditorView;
+  language: string;
   width: number;
   onClose: () => void;
   handler: { current: ((cmd: DebugCommand) => void) | undefined };
   publish?: (frame: DebugFrame | null) => void;
 }) {
-  const { start, stop, send, isRunning, message, state, transcript } =
-    useConsoleExecution();
+  const {
+    start,
+    stop,
+    send,
+    isRunning,
+    message,
+    state,
+    transcript,
+    remaining,
+  } = useConsoleExecution();
+  const compiled = language !== "py";
+  const [problem, setProblem] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [points, setPoints] = useState(() => view.state.field(breakpoints));
   const [session, setSession] = useState({ doc: view.state.doc, marker: "" });
@@ -48,8 +62,16 @@ export default function PythonDebugger({
   }, [restart, isRunning]);
 
   const data = useMemo(
-    () => readEvents(transcript, session.marker, session.doc),
-    [transcript, session],
+    () =>
+      readEvents(
+        language === "java"
+          ? transcript.replace(/^Picked up JAVA_TOOL_OPTIONS:[^\n]*\n/, "")
+          : transcript,
+        session.marker,
+        session.doc,
+        compiled,
+      ),
+    [transcript, session, compiled, language],
   );
   const stale = !!session.marker && !session.doc.eq(view.state.doc);
   const waiting =
@@ -72,6 +94,7 @@ export default function PythonDebugger({
             u.startState.field(breakpoints, false) !==
               u.state.field(breakpoints, false)
           ) {
+            setProblem("");
             setPoints(u.state.field(breakpoints, false) ?? []);
             if (u.docChanged) {
               setDoc(u.state.doc);
@@ -101,47 +124,72 @@ export default function PythonDebugger({
   }, [view, line]);
   function begin() {
     const marker = "DBG" + crypto.randomUUID();
+    setProblem("");
+    let program: string;
+    try {
+      program = compiled
+        ? compiledDebug(view.state, language, marker, points)
+        : debugProgram(view.state.doc.toString(), marker, points);
+    } catch (error) {
+      setProblem(
+        error instanceof Error ? error.message : "Не удалось подготовить код",
+      );
+      return;
+    }
     setSession({ doc: view.state.doc, marker });
     setExpanded([]);
     setStopped(false);
 
     setSent(0);
-    void start(
-      debugProgram(view.state.doc.toString(), marker, points),
-      "py",
-      "debug",
-    );
+    void start(program, language, "debug");
   }
   function resume(mode?: string, input = "") {
     if (
       waiting &&
-      send("input", mode ? JSON.stringify({ mode, points }) : input)
+      send(
+        "input",
+        mode
+          ? compiled
+            ? [session.marker, mode, ...points].join(" ")
+            : JSON.stringify({ mode, points })
+          : compiled
+            ? session.marker + " " + input
+            : input,
+      )
     ) {
       setSent(data.sequence);
     }
   }
-  const ready = state === "idle" || stale;
-  const activity = state === "connecting" ? "Подключение"
-    : state === "starting" ? "Запуск Python"
-    : state === "stopping" ? "Остановка"
-    : "Выполнение";
-  const status = stale
-    ? "Код изменился. Начните заново"
-    : data.error
-      ? "Ошибка"
-      : line
-        ? "Строка " + line
-        : waiting
-          ? "Ожидание ввода"
-          : isRunning
-            ? activity
-            : ready
-              ? "Готово к запуску"
-              : stopped
-                ? "Остановлено"
-                : state === "finished"
-                  ? "Завершено"
-                  : "Остановлено";
+  const ready = !!problem || state === "idle" || stale;
+  const activity =
+    state === "connecting"
+      ? "Подключение"
+      : state === "compiling"
+        ? "Компиляция"
+        : state === "starting"
+          ? "Запуск " + debugLanguage(language)
+          : state === "stopping"
+            ? "Остановка"
+            : "Выполнение";
+  const status = problem
+    ? "Проверьте код"
+    : stale
+      ? "Код изменился. Начните заново"
+      : data.error
+        ? "Ошибка"
+        : line
+          ? "Строка " + line
+          : waiting
+            ? "Ожидание ввода"
+            : isRunning
+              ? activity
+              : ready
+                ? "Готово к запуску"
+                : stopped
+                  ? "Остановлено"
+                  : state === "finished"
+                    ? "Завершено"
+                    : "Остановлено";
   const source = useMemo(() => sourceKey(doc.toString()), [doc]);
   const frame = useMemo<DebugFrame>(
     () => ({
@@ -159,6 +207,7 @@ export default function PythonDebugger({
         : null,
       output: data.output,
       error:
+        problem ||
         data.error ||
         (!ready && !isRunning && state !== "finished"
           ? message || "Сеанс прерван"
@@ -175,6 +224,7 @@ export default function PythonDebugger({
       pause,
       data.output,
       data.error,
+      problem,
       state,
       message,
       waiting,
@@ -217,7 +267,12 @@ export default function PythonDebugger({
       setStopped(true);
       stop();
     }
-    if (type === "input" && frame.prompt !== null && typeof value === "string")
+    if (
+      type === "input" &&
+      frame.prompt !== null &&
+      typeof value === "string" &&
+      new TextEncoder().encode(value).length <= (compiled ? 3960 : 4000)
+    )
       resume(undefined, value);
     if (
       pause &&
@@ -260,6 +315,8 @@ export default function PythonDebugger({
     <DebugPanel
       frame={frame}
       action={action}
+      language={language}
+      remaining={compiled && isRunning ? remaining : 0}
       shared={!!publish}
       width={width}
     />
@@ -270,7 +327,11 @@ export function DebugPanel({
   action,
   width,
   shared,
+  language = "py",
+  remaining = 0,
 }: {
+  language?: string;
+  remaining?: number;
   frame: DebugFrame;
   action: DebugAction;
   width: number;
@@ -286,7 +347,8 @@ export function DebugPanel({
     prompt,
   } = frame;
   const waiting = isRunning && !!pause;
-  const showProgress = isRunning && !ready && !pause && prompt === null && !frame.error;
+  const showProgress =
+    isRunning && !ready && !pause && prompt === null && !frame.error;
   const [input, setInput] = useState("");
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => setInput(""), [prompt]);
@@ -296,8 +358,10 @@ export function DebugPanel({
   return (
     <section className="python-debug" style={{ width: width + "%" }}>
       <header>
-        <strong>{shared ? "Общая отладка" : "Отладка Python"}</strong>
-        <span />
+        <strong>
+          {shared ? "Общая отладка" : "Отладка " + debugLanguage(language)}
+        </strong>
+        <span>{remaining > 0 ? remaining + " с" : ""}</span>
         <button aria-label="Закрыть отладку" onClick={() => action("close")}>
           ×
         </button>
@@ -425,8 +489,11 @@ export function DebugPanel({
       <div className="debug-body" ref={body}>
         <div role="status">
           {status}
-          {showProgress && <span className="debug-spinner" aria-hidden="true" />}
+          {showProgress && (
+            <span className="debug-spinner" aria-hidden="true" />
+          )}
         </div>
+        {frame.error && <pre className="debug-error">{frame.error}</pre>}
         {ready ? (
           <p>
             Нажмите на номер строки, чтобы поставить точку остановки. Если точек
@@ -434,7 +501,6 @@ export function DebugPanel({
           </p>
         ) : (
           <>
-            {frame.error && <pre className="debug-error">{frame.error}</pre>}
             {prompt !== null && (
               <form
                 onSubmit={(e) => {
@@ -452,7 +518,10 @@ export function DebugPanel({
                   />
                 </label>
                 <button
-                  disabled={new TextEncoder().encode(input).length > 4000}
+                  disabled={
+                    new TextEncoder().encode(input).length >
+                    (language === "py" ? 4000 : 3960)
+                  }
                 >
                   Отправить
                 </button>

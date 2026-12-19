@@ -1,28 +1,27 @@
 /* Diagnostics and breakpoints share a slot. The line number owns the click. */
-:is(.ide-debug-ready, .ide-debug-observer) .cm-gutters {
+.code-editor-surface .cm-editor .cm-gutters {
   --marker-slot: 24px;
 }
-:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint {
+.code-editor-surface .cm-editor .cm-gutter-lint {
   width: var(--marker-slot);
   margin-right: calc(-1 * var(--marker-slot));
   pointer-events: none;
   z-index: 1;
 }
-:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint .cm-gutterElement {
+.code-editor-surface .cm-editor .cm-gutter-lint .cm-gutterElement {
   display: grid;
   place-items: center;
   padding: 0;
 }
-:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint .ide-breakpoint .cm-lint-marker {
+.code-editor-surface .cm-editor .cm-gutter-lint .ide-breakpoint .cm-lint-marker {
   visibility: hidden;
 }
-:is(.ide-debug-ready, .ide-debug-observer) .cm-gutter-lint .cm-lint-marker {
+.code-editor-surface .cm-editor .cm-gutter-lint .cm-lint-marker {
   width: 14px;
   height: 14px;
 }
-:is(.ide-debug-ready, .ide-debug-observer) .cm-lineNumbers .cm-gutterElement {
+.code-editor-surface .cm-editor .cm-lineNumbers .cm-gutterElement {
   position: relative;
-  cursor: pointer;
   padding-left: var(--marker-slot) !important;
 }
 .ide-debug-observer .cm-lineNumbers .cm-gutterElement.ide-breakpoint::before,
@@ -406,6 +405,7 @@
   outline: 2px solid #9c78ff;
   outline-offset: 1px;
 }
+.ide-debug-ready .cm-lineNumbers .cm-gutterElement,
 .ide-debug-observer .cm-lineNumbers .cm-gutterElement {
   cursor: pointer;
 }

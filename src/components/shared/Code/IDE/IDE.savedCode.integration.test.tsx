@@ -116,3 +116,17 @@ it.each([
   await waitFor(() => expect(documentCode(container)).toContain("print(15)"));
   expect(queryByLabelText("Отладка Python")).toBeNull();
 });
+
+it.each([
+  ["cpp", "C++", "int main() { return 0; }"],
+  ["java", "Java", "public class Main { public static void main(String[] args) {} }"],
+])("opens %s debugger for a normal platform task", async (lang, label, code) => {
+  window.history.replaceState({}, "", window.location.search.replace("lang=py","lang="+lang));
+  (api.getTask as jest.Mock).mockResolvedValue({id:10006, task_type:"code", language:lang});
+  (api.getSubmitCode as jest.Mock).mockResolvedValue({status:"success",code});
+  const {container, findByLabelText}=render(<IDE telegramId="123" />);
+  const button = await findByLabelText("Отладка "+label);
+  act(() => button.click());
+  expect(container.querySelector(".ide-task-debug .python-debug header")?.textContent).toContain(label);
+  expect(documentCode(container)).toBe(code);
+});

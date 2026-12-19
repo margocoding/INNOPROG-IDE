@@ -1,4 +1,4 @@
-import { DebugLauncher, ObservedDebug, sourceKey } from "../CodeEditor/debugger";
+import { debugLanguage, DebugLauncher, ObservedDebug, sourceKey } from "../CodeEditor/debugger";
 import PythonDebugger, {DebugPanel} from "../CodeEditor/PythonDebugger";
 import type { EditorView } from "@codemirror/view";
 import { HistoryRoom } from "../CodeEditor/RoomVersions";
@@ -537,7 +537,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     !searchParams.has("exam_id") && searchParams.get("mode") !== "exam" &&
     searchParams.get("exam") !== "1"
   );
-  const debugAvailable = language === Language.PY && taskReadyForDebug &&
+  const debugAvailable = !!debugLanguage(language) && taskReadyForDebug &&
     (!roomId || Boolean(joinedFocusSocket && !webSocketData?.isSessionReplaced));
   const canLaunchDebug = debugAvailable && (!roomId ||
     webSocketData?.isTeacher || webSocketData?.roomPermissions.studentEditCodeEnabled);
@@ -1369,8 +1369,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
               />
             ) : null}
 
-            {observedDebug ? <DebugPanel shared action={shared.controlDebug} frame={observedDebug} width={100-editorWidth}/> :
-              debugging && debugView ? <PythonDebugger handler={shared.debugHandler} publish={broadcastDebug} view={debugView} width={100-editorWidth} onClose={() => setDebugView(undefined)}/> : consoleMode ? <ConsoleSection errorLink={errorLink}
+            {observedDebug ? <DebugPanel language={language} shared action={shared.controlDebug} frame={observedDebug} width={100-editorWidth}/> :
+              debugging && debugView ? <PythonDebugger language={language} handler={shared.debugHandler} publish={broadcastDebug} view={debugView} width={100-editorWidth} onClose={() => setDebugView(undefined)}/> : consoleMode ? <ConsoleSection errorLink={errorLink}
               execution={displayConsole}
               activeTab={activeTab}
               width={100 - editorWidth}

@@ -5,7 +5,7 @@ import {
   pausedLine,
   pauseHighlight,
 } from "./debugger";
-import { DebugLauncher, debugTools } from "./debugger";
+import { DebugLauncher, debugTools, debugLanguage } from "./debugger";
 import { HistoryRoom, RoomVersions } from "./RoomVersions";
 import { typingDiagnostics } from "./typingDiagnostics";
 import React, { useEffect, useRef, useState } from "react";
@@ -180,7 +180,7 @@ export default function EditorSearch({
   }, [view, !!frame, !!launch]);
   const observedLine = frame ? (frame.pause?.line ?? 0) : null;
   const observing = observedLine !== null;
-  const canDebug = !observing && !!launch && language === "py" && !restricted;
+  const canDebug = !observing && !!launch && !!debugLanguage(language) && !restricted;
   const inRoom = !!React.useContext(HistoryRoom);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, save] = useState<Version[]>([]);
@@ -420,8 +420,8 @@ export default function EditorSearch({
         <button
           className="code-file-action-button debug-launcher"
           type="button"
-          aria-label="Отладка Python"
-          title="Отладка Python"
+          aria-label={`Отладка ${debugLanguage(language)}`}
+          title={`Отладка ${debugLanguage(language)}`}
           onClick={() => view && launch(view)}
         >
           <svg

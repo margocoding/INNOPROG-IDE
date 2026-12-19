@@ -14,6 +14,16 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 
+export function debugLanguage(lang: string) {
+  return lang === "py"
+    ? "Python"
+    : lang === "cpp"
+      ? "C++"
+      : lang === "java"
+        ? "Java"
+        : undefined;
+}
+
 export const DebugLauncher = createContext<((view: EditorView) => void) | null>(
   null,
 );
@@ -141,11 +151,31 @@ export function readEvents(
   transcript: string,
   marker: string,
   doc: Text,
+  compiled = false,
 ): DebugState {
   const result: DebugState = { output: "", sequence: 0 };
   if (!marker) return result;
-  for (const row of transcript.split(/\r?\n/)) {
+  const helper = marker.replace(/-/g, "").slice(0, 12);
+  const rows = transcript.split(/\r?\n/);
+  for (const [i, row] of rows.entries()) {
     const index = row.indexOf(marker);
+    if (compiled) {
+      // Compilers can repeat the instrumented statement and its shifted column.
+      // Keep the original line and diagnostic instead of printing generated probes.
+      if (row.includes(helper) && index < 0) continue;
+      if (
+        index < 0 &&
+        /^\s*(?:\d+\s*\|\s*)?\^~*\s*$/.test(row) &&
+        rows[i - 1]?.includes(helper)
+      )
+        continue;
+      // Preserve stdout that precedes a probe. The tty also echoes commands.
+      if (index < 0) {
+        result.output += row + (i < rows.length - 1 ? "\n" : "");
+        continue;
+      }
+      result.output += row.slice(0, index);
+    }
     if (index < 0) continue;
     try {
       const data = JSON.parse(row.slice(index + marker.length));
