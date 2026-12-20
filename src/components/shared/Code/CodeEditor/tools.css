@@ -642,7 +642,7 @@
     Menlo,
     monospace;
 }
-.code-editor-surface .cm-lsp-hover-tooltip {
+.code-editor-surface :is(.cm-lsp-hover-tooltip, .cm-lsp-signature-tooltip) {
   max-width: min(380px, 88vw);
   padding: 8px 12px;
   max-height: 180px;

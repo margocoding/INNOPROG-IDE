@@ -97,6 +97,7 @@ export default defineConfig(({ mode }) => {
       port: Number(process.env.PORT ?? loaded.PORT ?? 3000),
       strictPort: true,
       proxy: {
+        "/analysis/": { target: "http://127.0.0.1:8766", ws: true },
         ...(localPreview ? { '/bot-api': { target: `http://127.0.0.1:${previewApiPort}`, ws: true, changeOrigin: false } } : {}),
         ...(localPreview && previewRoomPort ? {
           '/api/room': { target: `http://127.0.0.1:${previewRoomPort}` },

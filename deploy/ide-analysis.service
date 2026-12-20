@@ -1,0 +1,21 @@
+[Unit]
+Description=INNOPROG IDE language server bridge
+Requires=docker.service
+After=docker.service
+
+[Service]
+WorkingDirectory=%h/current
+Environment=DOCKER_HOST=unix://%t/docker.sock
+Environment=IDE_ANALYSIS_ORIGINS=https://ide.innoprog.ru
+Environment=IDE_ANALYSIS_LIMIT=3
+Environment=IDE_ANALYSIS_CPUS=0.85
+EnvironmentFile=%h/current/revision
+ExecStart=%h/venv/bin/python -B bridge.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+MemoryMax=180M
+TasksMax=96
+
+[Install]
+WantedBy=default.target

@@ -50,12 +50,12 @@ import "./tools.css";
 export const toolsSlot = new Compartment();
 const runtimeSlot = new Compartment();
 const sqlSlot = new Compartment(),
-  pythonSlot = new Compartment(),
+  analysisSlot = new Compartment(),
   jsonSlot = new Compartment();
 export const baseTools = [
   runtimeSlot.of([]),
   sqlSlot.of([]),
-  pythonSlot.of([]),
+  analysisSlot.of([]),
   jsonSlot.of([]),
   indentOnInput(),
   highlightSpecialChars({ addSpecialChars: /[\u00a0\u202f\ufeff]/g }),
@@ -181,7 +181,7 @@ export default function EditorSearch({
   const [versions, save] = useState<Version[]>([]);
   const [comparison, compare] = useState<{ before: Version; after: string }>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const canPython = language === "py";
+
   useEffect(() => {
     if (!view) return;
     const enabled = !view.state.readOnly;
@@ -293,22 +293,25 @@ export default function EditorSearch({
     };
   }, [view, language, workspace]);
   useEffect(() => {
-    if (!view || !canPython) return;
+    if (!view || !["py", "cpp", "java"].includes(language)) return;
     let active = true,
       stop: (() => void) | undefined;
 
-    import("./pythonClient")
+    const analysis = language === "py"
+      ? import("./pythonClient")
+      : import("./compiledClient");
+    analysis
       .then((m) => {
-        if (active) stop = m.connect(view, pythonSlot, restricted);
+        if (active) stop = m.connect(view, analysisSlot, restricted, language);
       })
       .catch(() => {
-        if (active) console.warn("Не удалось загрузить Pyright");
+        if (active) console.warn("Не удалось загрузить анализатор кода");
       });
     return () => {
       active = false;
       stop?.();
     };
-  }, [view, canPython, restricted]);
+  }, [view, language, restricted]);
   useEffect(() => {
     if (!view) return;
     const p = issue;

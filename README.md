@@ -113,3 +113,65 @@ PORT=18768, а IDE с IDE_LOCAL_API=1, IDE_LOCAL_ROOM_PORT равным порт
 Код хранит IDE, рисунки — страница доски в своём sessionStorage.
 Гость может рисовать в комнате. Чтобы получить постоянный доступ к доске
 в профиле, участнику нужна подтверждённая сессия INNOPROG ID.
+
+## C++ and Java editor analysis
+
+The browser connects to same-origin WebSockets at `/analysis/cpp` and
+`/analysis/java`. Vite proxies these paths to the loopback bridge. The
+editor keeps the existing local templates and help cards while disconnected.
+Python continues to use its browser worker.
+
+Use Docker with BuildKit, Python 3.11+ and a virtual environment. From this
+directory run the bridge and Vite in separate terminals.
+
+```bash
+docker build -t innoprog-ide-analysis:local language-server
+python3 -m pip install -r language-server/requirements.txt
+python3 language-server/bridge.py
+```
+
+```bash
+IDE_LOCAL_API=1 npm start
+```
+
+Run the integration check with Playwright for Python and Chromium installed.
+Use `IDE_BROWSER=chrome` for installed Chrome.
+
+```bash
+python3 scripts/test-compiled-analysis.py
+```
+
+Each connection sends the current editor document, including task wrappers,
+to a dedicated disposable worker running clangd (GNU C++17) or Eclipse JDT LS
+(Java 21). Workers have no host mounts or network, a read-only root and a
+private tmpfs. The bridge never runs student programs. Idle connections
+expire after 10 minutes. A worker lasts at most one hour. The editor retries
+on subsequent interaction. The default `IDE_ANALYSIS_LIMIT=4` is for local
+testing. Each worker can consume 768 MiB and 1.5 CPUs.
+
+For deployment the static frontend alone is insufficient. Run the bridge
+under a dedicated user with its own rootless Docker daemon on the analysis
+host. Use an immutable release tag via `IDE_ANALYSIS_IMAGE`, set
+`IDE_ANALYSIS_ORIGINS=https://ide.innoprog.ru` and size the concurrent
+worker limit against available memory and CPU. Route the analysis paths via the
+host TLS proxy to the loopback listener on port 8766 with HTTP/1.1 WebSocket
+upgrade and a read timeout above 600 seconds. Apply session access controls
+and connection limits at the proxy before exposing the service. Origin checks
+alone do not authenticate users. Keep the Docker socket out of the web server
+and the workers. Verify both languages through the public editor after rollout.
+
+### Edge release
+
+Install uidmap, slirp4netns and python3-venv alongside Docker rootless extras.
+Provision the locked ide-analysis account with home /home/ide-analysis, subordinate
+IDs, user systemd with linger and a rootless Docker daemon. Delegate the CPU,
+memory and pids controllers. Run `deploy/install-analysis.sh "$(git rev-parse HEAD)"`
+as deploy from the verified clean IDE release checkout. The bridge service
+uses the user daemon and limits Edge to three workers. Install
+`deploy/analysis-limits.conf` in the nginx http context and include
+`deploy/analysis-nginx.conf` in the TLS server for ide.innoprog.ru. Test nginx
+before a graceful reload. The anonymous standalone editor and embedded views
+request a single-use ticket at /analysis/session valid for 20 seconds. The
+WebSocket handshake consumes it and checks Origin. No account credentials
+are forwarded. This grants an anonymous browser session, not account identity.
+Rollback the frontend through the IDE guard before disabling the new routes.
