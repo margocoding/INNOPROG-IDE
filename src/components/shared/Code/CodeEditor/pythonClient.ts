@@ -1,7 +1,7 @@
+import { checkedCompletion, checkedDiagnostics } from "./serverResults";
 import { functionReferences, styleReferenceList } from "./functionReferences";
 import {
   LSPClient,
-  serverDiagnostics,
   hoverTooltips,
   serverCompletionSource,
   renameKeymap,
@@ -27,7 +27,7 @@ export function connect(
   const client = new LSPClient({
     rootUri: "file:///project",
     initializationOptions: { files },
-    extensions: [serverDiagnostics()],
+    extensions: [checkedDiagnostics()],
   });
   let active = true;
   worker.onmessage = ({ data }) => {
@@ -108,12 +108,7 @@ export function connect(
                     const labels = new Set(
                       (await local(ctx))?.options.map((item) => item.label),
                     );
-                    return {
-                      ...result,
-                      options: result.options
-                        .filter((item) => !labels.has(item.label))
-                        .map(({ info: _info, ...item }) => item),
-                    };
+                    return checkedCompletion(result, ctx.state.doc.length, labels);
                   },
                 ],
               }),

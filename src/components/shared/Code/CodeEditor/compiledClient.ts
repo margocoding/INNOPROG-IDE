@@ -1,3 +1,4 @@
+import { checkedCompletion, checkedDiagnostics } from "./serverResults";
 import {
   autocompletion,
   startCompletion,
@@ -6,7 +7,6 @@ import {
 import { setDiagnostics } from "@codemirror/lint";
 import {
   LSPClient,
-  serverDiagnostics,
   hoverTooltips,
   signatureHelp,
   serverCompletionSource,
@@ -29,7 +29,7 @@ function sources(language: string): CompletionSource[] {
       // JDT also advertises space as a trigger. Avoid opening a list after every word.
       if (!ctx.explicit && ctx.matchBefore(/\s$/)) return null;
       try {
-        return await serverCompletionSource(ctx);
+        return checkedCompletion(await serverCompletionSource(ctx), ctx.state.doc.length);
       } catch {
         // Cancellation and dropped connections leave the local source available.
         return null;
@@ -76,7 +76,7 @@ export function connect(
     const client = new LSPClient({
       rootUri: root,
       timeout: 45000,
-      extensions: [serverDiagnostics()],
+      extensions: [checkedDiagnostics()],
     });
     const handlers = new Set<(raw: string) => void>();
     let installed = false;
