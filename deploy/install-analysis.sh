@@ -12,6 +12,7 @@ sudo -n install -m 644 language-server/{bridge.py,requirements.txt} "$target/"
 sudo -n python3 -m venv "$base/venv"
 sudo -n "$base/venv/bin/pip" install --disable-pip-version-check -r "$target/requirements.txt"
 docker build --label "org.opencontainers.image.revision=$sha" -t "innoprog-ide-analysis:$sha" language-server
+sudo -n install -o root -g root -m 644 deploy/analysis-worker.py /usr/local/lib/innoprog-ide-worker.py
 for lang in cpp java; do
     for suffix in .socket @.service; do
         sed "s/@LANG@/$lang/g;s/@SHA@/$sha/g" "deploy/analysis-worker$suffix.in" |

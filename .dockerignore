@@ -5,3 +5,5 @@ coverage
 .env
 .env.*
 npm-debug.log*
+language-server
+deploy

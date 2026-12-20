@@ -111,18 +111,7 @@ async def worker_streams(path):
         try:
             yield reader, writer
         finally:
-            # Keep the socket open until Docker finishes forwarding stdout.
-            # Eclipse may retain the process after EOF without an explicit exit.
-            with suppress(ConnectionError, TimeoutError, asyncio.IncompleteReadError, ValueError):
-                async with asyncio.timeout(6):
-                    await write(writer, {"jsonrpc": "2.0", "id": "end", "method": "shutdown"})
-                    while json.loads(await read_frame(reader)).get("id") != "end":
-                        pass
-            with suppress(ConnectionError, TimeoutError):
-                async with asyncio.timeout(5):
-                    await write(writer, {"jsonrpc": "2.0", "method": "exit"})
-                    while await reader.read(16384):
-                        pass
+            # The socket supervisor tears down even an unresponsive JVM.
             writer.close()
         return
 
