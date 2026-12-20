@@ -1,4 +1,3 @@
-import { cppStarter } from "./compiledStarters";
 import type { CompletionResult } from "@codemirror/autocomplete";
 import { LSPPlugin, serverDiagnostics } from "@codemirror/lsp-client";
 import type { Text } from "@codemirror/state";
@@ -15,11 +14,12 @@ export function inDocument(doc: Text, { range: { start, end } }: Diagnostic) {
 }
 
 export function visibleDiagnostics(doc: Text, items: Diagnostic[], language?: string) {
-  // clangd flags iostream before the learner has typed their first cin or cout.
-  const isStarter = language === "cpp" && doc.length === cppStarter.code.length &&
-    doc.toString() === cppStarter.code;
-  return items.filter(item => inDocument(doc, item) &&
-    !(isStarter && item.code === "unused-includes" && item.range.start.line === 0));
+  return items.filter(item => {
+    if (!inDocument(doc, item)) return false;
+    if (language !== "cpp" || item.code !== "unused-includes") return true;
+    const line = doc.line(item.range.start.line + 1).text;
+    return !/^\s*#\s*include\s*(?:<iostream>|"iostream")/.test(line);
+  });
 }
 
 export function checkedDiagnostics(language?: string) {

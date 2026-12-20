@@ -63,7 +63,7 @@ test("publish valid diagnostics alongside an obsolete line without throwing", ()
   }
 });
 
-test("only the unedited C++ starter skips the unused iostream warning", () => {
+test("C++ skips the unused iostream warning before and after editing the starter", () => {
   const doc = Text.of(cppStarter.code.split("\n"));
   const range = {start: {line: 0, character: 0}, end: {line: 0, character: 1}};
   const unused = {range, code: "unused-includes"};
@@ -71,5 +71,17 @@ test("only the unedited C++ starter skips the unused iostream warning", () => {
   expect(visibleDiagnostics(doc, [unused, error], "cpp")).toEqual([error]);
   expect(visibleDiagnostics(doc, [unused], "java")).toEqual([unused]);
   const edited = Text.of(cppStarter.code.replace("return 0", "return 1").split("\n"));
-  expect(visibleDiagnostics(edited, [unused], "cpp")).toEqual([unused]);
+  expect(visibleDiagnostics(edited, [unused], "cpp")).toEqual([]);
 });
+
+test.each(["#include <iostream>", '  # include "iostream"', "#include<iostream> // IO"])(
+  "only hides the unused header on the matching line for %s", include => {
+    const doc = Text.of(["#include <vector> // <iostream>", include, "#include <iostream.h>", "int main() {}"]);
+    const unused = (line: number) => ({
+      code: "unused-includes",
+      range: {start: {line, character: 0}, end: {line, character: 1}},
+    });
+    expect(visibleDiagnostics(doc, [unused(0), unused(1), unused(2)], "cpp"))
+      .toEqual([unused(0), unused(2)]);
+  },
+);
