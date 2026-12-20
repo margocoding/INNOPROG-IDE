@@ -759,3 +759,11 @@
   font-weight: 700;
   border-bottom: 1px solid #9c78ff;
 }
+
+/* Keep complete overload signatures readable in narrow editor panes. */
+.code-editor-surface .cm-tooltip-autocomplete .cm-completionLabel:last-child {
+  min-width: 0;
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -5,7 +5,7 @@ import os
 import uuid
 import secrets
 import time
-from contextlib import suppress
+from contextlib import suppress, asynccontextmanager
 
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
@@ -48,27 +48,27 @@ async def write(stream, message):
     await stream.drain()
 
 
-async def receive(ws, worker, path):
+async def receive(ws, writer, path):
     while True:
         raw = await asyncio.wait_for(ws.recv(), 600)
-        await write(worker.stdin, validate(json.loads(raw), path, False))
+        await write(writer, validate(json.loads(raw), path, False))
 
 
-async def forward(ws, worker):
+async def forward(ws, reader, writer):
     while True:
-        headers = await worker.stdout.readuntil(b"\r\n\r\n")
+        headers = await reader.readuntil(b"\r\n\r\n")
         size = int(next(line.split(b":", 1)[1] for line in headers.splitlines()
                         if line.lower().startswith(b"content-length:")))
         if not 0 < size <= 4 * 1024 * 1024:
             raise ValueError()
-        data = await worker.stdout.readexactly(size)
+        data = await reader.readexactly(size)
         msg = json.loads(data)
         if "id" in msg and "method" in msg:
             # No client-side commands, remote filesystem access or configuration.
             result = None
             if msg["method"] == "workspace/configuration":
                 result = [{} for _ in msg["params"]["items"]]
-            await write(worker.stdin, {"jsonrpc": "2.0", "id": msg["id"], "result": result})
+            await write(writer, {"jsonrpc": "2.0", "id": msg["id"], "result": result})
         elif "method" not in msg or msg["method"] == "textDocument/publishDiagnostics":
             await ws.send(data.decode())
 
@@ -80,34 +80,60 @@ async def session(ws):
         return
     async with SLOTS:
         first = validate(json.loads(await asyncio.wait_for(ws.recv(), 5)), path, True)
-        name = "ide-analysis-" + uuid.uuid4().hex
-        worker = await asyncio.create_subprocess_exec(
-            "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
-            "--network=none", "--read-only", "--cap-drop=ALL",
-            "--security-opt=no-new-privileges", "--pids-limit=100",
-            "--memory=768m", "--memory-swap=768m", "--cpus=" + os.getenv("IDE_ANALYSIS_CPUS", "1.5"),
-            "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=96m,mode=1777",
-            IMAGE, path.split("/")[-1], stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-        tasks = []
+        async with worker_streams(path) as (reader, writer):
+            tasks = []
+            try:
+                await write(writer, first)
+                tasks = [asyncio.create_task(receive(ws, writer, path)),
+                         asyncio.create_task(forward(ws, reader, writer))]
+                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    task.result()
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+
+
+@asynccontextmanager
+async def worker_streams(path):
+    sockets = os.getenv("IDE_ANALYSIS_SOCKETS")
+    if sockets:
+        # Edge exposes only two fixed systemd services. Never give the web
+        # process the Docker socket or accept an image/command from a browser.
+        lang = path.split("/")[-1]
+        reader, writer = await asyncio.open_unix_connection(f"{sockets}/ide-{lang}.sock")
         try:
-            await write(worker.stdin, first)
-            tasks = [asyncio.create_task(receive(ws, worker, path)),
-                     asyncio.create_task(forward(ws, worker))]
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                task.result()
+            yield reader, writer
         finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            worker.stdin.close()
-            if worker.returncode is None:
-                cleanup = await asyncio.create_subprocess_exec(
-                    "docker", "rm", "-f", name, stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL)
-                await cleanup.wait()
-            await worker.communicate()
+            # Eclipse can keep running after stdin closes. Request explicit exit.
+            with suppress(ConnectionError, TimeoutError):
+                async with asyncio.timeout(2):
+                    await write(writer, {"jsonrpc": "2.0", "id": "end", "method": "shutdown"})
+                    await write(writer, {"jsonrpc": "2.0", "method": "exit"})
+            writer.close()
+        return
+
+    # Local development only.
+    name = "ide-analysis-" + uuid.uuid4().hex
+    worker = await asyncio.create_subprocess_exec(
+        "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
+        "--network=none", "--read-only", "--cap-drop=ALL",
+        "--security-opt=no-new-privileges", "--pids-limit=100",
+        "--memory=768m", "--memory-swap=768m", "--cpus=" + os.getenv("IDE_ANALYSIS_CPUS", "1.5"),
+        "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=96m,mode=1777",
+        IMAGE, path.split("/")[-1], stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        yield worker.stdout, worker.stdin
+    finally:
+        worker.stdin.close()
+        if worker.returncode is None:
+            cleanup = await asyncio.create_subprocess_exec(
+                "docker", "rm", "-f", name, stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL)
+            await cleanup.wait()
+        await worker.communicate()
 
 
 async def handle(ws):

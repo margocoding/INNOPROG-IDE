@@ -1,21 +1,24 @@
 [Unit]
 Description=INNOPROG IDE language server bridge
-Requires=docker.service
-After=docker.service
+After=network.target ide-cpp.socket ide-java.socket
+Requires=ide-cpp.socket ide-java.socket
 
 [Service]
-WorkingDirectory=%h/current
-Environment=DOCKER_HOST=unix://%t/docker.sock
+User=ide-analysis
+WorkingDirectory=/opt/innoprog/ide-analysis/current
 Environment=IDE_ANALYSIS_ORIGINS=https://ide.innoprog.ru
 Environment=IDE_ANALYSIS_LIMIT=3
-Environment=IDE_ANALYSIS_CPUS=0.85
-EnvironmentFile=%h/current/revision
-ExecStart=%h/venv/bin/python -B bridge.py
+Environment=IDE_ANALYSIS_SOCKETS=/run
+ExecStart=/opt/innoprog/ide-analysis/venv/bin/python -B bridge.py
 Restart=on-failure
 RestartSec=3
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
 NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX AF_INET
 MemoryMax=180M
-TasksMax=96
+TasksMax=32
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target

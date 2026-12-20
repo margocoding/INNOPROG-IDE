@@ -1,0 +1,13 @@
+[Unit]
+Description=INNOPROG IDE @LANG@ worker socket
+
+[Socket]
+ListenStream=/run/ide-@LANG@.sock
+SocketUser=ide-analysis
+SocketMode=0600
+Accept=yes
+MaxConnections=3
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

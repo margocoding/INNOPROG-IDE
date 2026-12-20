@@ -1,0 +1,13 @@
+[Unit]
+Description=INNOPROG IDE isolated @LANG@ session
+After=docker.service
+Requires=docker.service
+
+[Service]
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+RuntimeMaxSec=3610
+TimeoutStopSec=5
+ExecStart=/usr/bin/docker run --rm -i --name=ide-analysis-${INVOCATION_ID} --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=100 --memory=768m --memory-swap=768m --cpus=0.85 --tmpfs=/tmp:rw,noexec,nosuid,nodev,size=96m,mode=1777 innoprog-ide-analysis:@SHA@ @LANG@
+ExecStopPost=-/usr/bin/docker rm -f ide-analysis-${INVOCATION_ID}

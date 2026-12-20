@@ -149,27 +149,17 @@ expire after 10 minutes. A worker lasts at most one hour. The editor retries
 on subsequent interaction. The default `IDE_ANALYSIS_LIMIT=4` is for local
 testing. Each worker can consume 768 MiB and 1.5 CPUs.
 
-For deployment the static frontend alone is insufficient. Run the bridge
-under a dedicated user with its own rootless Docker daemon on the analysis
-host. Use an immutable release tag via `IDE_ANALYSIS_IMAGE`, set
-`IDE_ANALYSIS_ORIGINS=https://ide.innoprog.ru` and size the concurrent
-worker limit against available memory and CPU. Route the analysis paths via the
-host TLS proxy to the loopback listener on port 8766 with HTTP/1.1 WebSocket
-upgrade and a read timeout above 600 seconds. Apply session access controls
-and connection limits at the proxy before exposing the service. Origin checks
-alone do not authenticate users. Keep the Docker socket out of the web server
-and the workers. Verify both languages through the public editor after rollout.
-
 ### Edge release
 
-Install uidmap, slirp4netns and python3-venv alongside Docker rootless extras.
-Provision the locked ide-analysis account with home /home/ide-analysis, subordinate
-IDs, user systemd with linger and a rootless Docker daemon. Delegate the CPU,
-memory and pids controllers. Run `deploy/install-analysis.sh "$(git rev-parse HEAD)"`
-as deploy from the verified clean IDE release checkout. The bridge service
-uses the user daemon and limits Edge to three workers. Install
-`deploy/analysis-limits.conf` in the nginx http context and include
-`deploy/analysis-nginx.conf` in the TLS server for ide.innoprog.ru. Test nginx
+The static frontend requires the matching bridge. Provision a locked
+ide-analysis user without Docker access and install python3-venv. Run
+`deploy/install-analysis.sh "$(git rev-parse HEAD)"` as deploy from the verified
+clean IDE checkout. The unprivileged bridge connects to two private systemd
+sockets. Each accepts only a fixed Docker command with an immutable release
+image. Edge allows three simultaneous workers, each limited to 0.85 CPU.
+
+Install deploy/analysis-limits.conf in the nginx http context and include
+deploy/analysis-nginx.conf in the TLS server for ide.innoprog.ru. Test nginx
 before a graceful reload. The anonymous standalone editor and embedded views
 request a single-use ticket at /analysis/session valid for 20 seconds. The
 WebSocket handshake consumes it and checks Origin. No account credentials
