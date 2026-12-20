@@ -82,6 +82,7 @@ services:
       context: /opt/innoprog/apps/INNOPROG-IDE
       dockerfile: Dockerfile
       args:
+        PREVIOUS_FRONTEND: ${PREVIOUS_FRONTEND:-nginx:stable-alpine}
         REACT_APP_INNOPROG_ID: ${REACT_APP_INNOPROG_ID:-0}
         REACT_APP_BOT_API_URL: ${REACT_APP_BOT_API_URL:-/bot-api}
         REACT_APP_WS_URL: ${REACT_APP_WS_URL:-https://ide.innoprog.ru}

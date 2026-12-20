@@ -172,7 +172,10 @@ console.log("innoprog-ide proxy contracts ok");
 
 for (const path of ["/assets/", "/static/"]) {
   const block = nginx.split("location " + path + " {")[1].split("}")[0];
-  assert.match(block, /try_files \$uri @missing_asset;/);
+  assert.ok(block.includes(path === "/assets/" ? "try_files $uri @previous_asset;" : "try_files $uri @missing_asset;"));
   assert.match(block, /immutable/);
 }
 assert.match(nginx, /location @missing_asset \{[^}]*Cache-Control "no-store" always;[^}]*return 404;/);
+assert.match(nginx, /location @previous_asset \{[^}]*root \/opt\/previous;[^}]*try_files \$uri @missing_asset;/);
+assert.match(dockerfile, /from=previous,source=\/usr\/share\/nginx\/html,target=\/previous/);
+assert.match(edgeCompose, /PREVIOUS_FRONTEND: /);

@@ -1,3 +1,6 @@
+ARG PREVIOUS_FRONTEND=nginx:stable-alpine
+FROM ${PREVIOUS_FRONTEND} AS previous
+
 FROM node:22-alpine AS build
 
 WORKDIR /app
@@ -25,6 +28,12 @@ ENV BOT_API_PROXY_URL=https://webhook.bot.innoprog.ru \
     BOT_API_PROXY_HOST=webhook.bot.innoprog.ru \
     CODE_RUNNER_API_PROXY_URL=https://api.innoprog.ru \
     CODE_RUNNER_API_PROXY_HOST=api.innoprog.ru
+
+# Keep one generation of public Vite assets outside the current document
+# root. Copying only assets prevents recursive growth and stale HTML.
+RUN --mount=type=bind,from=previous,source=/usr/share/nginx/html,target=/previous \
+    mkdir -p /opt/previous && \
+    if [ -d /previous/assets ]; then cp -R /previous/assets /opt/previous/; fi
 
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template

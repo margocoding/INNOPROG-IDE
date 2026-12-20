@@ -85,6 +85,12 @@ try {
   }
   assert.ok(ready, 'nginx startup failed');
   docker('exec', name, 'nginx', '-t');
+  docker('exec', name, 'sh', '-ec',
+    'mkdir -p /opt/previous/assets && echo retained > /opt/previous/assets/lesson-previous.js');
+  const retained = await get(port, '/assets/lesson-previous.js', 'identity');
+  assert.equal(retained.status, 200);
+  assert.equal(retained.body.toString().trim(), 'retained');
+  assert.match(retained.headers['cache-control'], /immutable/);
   const assets = readdirSync(resolve(root, 'dist/assets'));
   for (const extension of ['.js', '.css']) {
     const asset = assets.filter((file) => file.endsWith(extension) && readFileSync(resolve(root, 'dist/assets', file)).length > 1024)

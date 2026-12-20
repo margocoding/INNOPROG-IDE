@@ -56,6 +56,15 @@ server {
     gzip_types application/javascript text/javascript text/css application/json;
     add_header Cache-Control "public, max-age=31536000, immutable" always;
     add_header Referrer-Policy "no-referrer" always;
+    try_files $uri @previous_asset;
+  }
+
+  location @previous_asset {
+    root /opt/previous;
+    gzip_static on;
+    gzip_vary on;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header Referrer-Policy "no-referrer" always;
     try_files $uri @missing_asset;
   }
 

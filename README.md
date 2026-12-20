@@ -165,3 +165,11 @@ request a single-use ticket at /analysis/session valid for 20 seconds. The
 WebSocket handshake consumes it and checks Origin. No account credentials
 are forwarded. This grants an anonymous browser session, not account identity.
 Rollback the frontend through the IDE guard before disabling the new routes.
+
+### Frontend release on Edge
+
+After checking out the exact pushed commit on Edge, run
+`./deploy/update-frontend.sh "$SHA"` as deploy. The wrapper passes the active
+frontend image to the zero-downtime deployment guard. Its public Vite assets
+stay available to open tabs for one more release. The current build takes
+precedence. Standalone builds start without a previous release.
