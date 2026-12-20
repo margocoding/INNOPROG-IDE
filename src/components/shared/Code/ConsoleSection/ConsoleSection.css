@@ -177,3 +177,38 @@
   border-left: 2px solid var(--console-cursor-color);
 }
 .ide-footer--modes .ide-footer-primary:disabled { opacity: .55; }
+
+.console-launch {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  color: var(--console-text, #dce5f2);
+  font: 500 15px/1.4 system-ui, sans-serif;
+  text-align: center;
+}
+.console-launch-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  aspect-ratio: 1;
+  color: #9c78ff;
+  background: #9c78ff0d;
+  border-radius: 50%;
+}
+.console-launch-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 3px solid #9c78ff2e;
+  border-top-color: #9c78ff;
+  border-right-color: #9c78ff;
+  animation: console-launch-spin 900ms linear infinite;
+}
+@keyframes console-launch-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .console-launch-icon::before { animation: none; }
+}

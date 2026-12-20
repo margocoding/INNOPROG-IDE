@@ -64,3 +64,26 @@ test('a fast print-only run shows its output and finish without flashing an inpu
   expect(screen.getByText('123')).toBeInTheDocument();
   expect(screen.getByText('Программа завершена, код выхода 0')).toBeInTheDocument();
 });
+
+test('shows launch progress until the first output, including during compilation', () => {
+  const panel = (state: string, transcript = '') => (
+    <ConsoleSection activeTab="output" width={50} execution={{...base, state, isRunning: true, transcript}} />
+  );
+  const { rerender } = render(panel('connecting'));
+  expect(screen.getByText('Запускаем программу…')).toBeVisible();
+  expect(screen.getByRole('button', {name: /Остановить/})).toBeEnabled();
+  rerender(panel('compiling'));
+  expect(screen.getByText('Компилируем код…')).toBeVisible();
+  rerender(panel('compiling', 'warning'));
+  expect(screen.queryByText('Компилируем код…')).toBeNull();
+  expect(screen.getByText('warning')).toBeVisible();
+});
+
+test('replaces the loader with input when a program waits silently', () => {
+  const { rerender } = render(<ConsoleSection activeTab="output" width={50} execution={{...base, state: 'starting', isRunning: true}} />);
+  rerender(<ConsoleSection activeTab="output" width={50} execution={{...base, state: 'running', isRunning: true}} />);
+  expect(screen.getByText('Запускаем программу…')).toBeVisible();
+  revealInput();
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  expect(screen.queryByText('Запускаем программу…')).toBeNull();
+});

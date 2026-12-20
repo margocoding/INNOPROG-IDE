@@ -105,6 +105,10 @@ export default function ConsoleSection({ errorLink, execution, activeTab, width,
   }, [execution.transcript, execution.state]);
   const running = execution.state === 'running';
   const showPlaceholder = execution.state === 'idle' && !execution.transcript;
+  const waitingForConsole = !execution.transcript && !execution.outputChunks?.length &&
+    !execution.message && frozenLine === undefined &&
+    (execution.state === 'connecting' || execution.state === 'starting' ||
+      execution.state === 'compiling' || (running && !showInput));
   const canInput = running && showInput && !eof;
   useEffect(() => {
     if (!running) {
@@ -143,6 +147,16 @@ export default function ConsoleSection({ errorLink, execution, activeTab, width,
         </div>
         <div className="console-content" ref={scroll}>
           {errorLink}
+          {waitingForConsole && (
+            <div className="console-launch" aria-hidden="true">
+              <span className="console-launch-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m5 7 5 5-5 5m8 0h6" />
+                </svg>
+              </span>
+              {execution.state === 'compiling' ? 'Компилируем код…' : 'Запускаем программу…'}
+            </div>
+          )}
           {showPlaceholder ? <div className="console-placeholder"><span>&gt;_</span><p>Запустите код, затем вводите данные в консоль</p></div>
           : <div ref={terminal} className="console-transcript">{execution.outputChunks?.length ? execution.outputChunks.map((chunk,index) => <span key={index} className={chunk.stream === 'stderr' ? 'console-output-error' : undefined}>{consoleText(chunk.text)}</span>) : <span>{consoleText(execution.transcript)}</span>}<span ref={inputAnchor} className="console-input-anchor" aria-hidden="true"/>
           {((running && showInput) || frozenLine !== undefined) && <form onSubmit={submit} className="console-input-row" style={{width:`min(${inputColumns}ch, ${inputRoom}px)`}}>
