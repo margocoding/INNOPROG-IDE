@@ -58,6 +58,7 @@ import { lightEditorTheme } from "./lightEditorTheme";
 
 interface IProps {
   standalone?:boolean;
+  starterCursor?: number;
   issue?:import("./diagnostics").Issue;
   scope?:string;
   lightTheme?: boolean;
@@ -242,7 +243,7 @@ function createIndentGuides(state: EditorState): DecorationSet {
 
 const CodeEditor: React.FC<IProps> = React.memo(
   ({
-    standalone, issue, scope, lightTheme = false,
+    standalone, starterCursor, issue, scope, lightTheme = false,
     onToggleTheme,
     value,
     onChange,
@@ -973,6 +974,8 @@ const CodeEditor: React.FC<IProps> = React.memo(
 
       const state = EditorState.create({
         doc: initialDoc,
+        selection: starterCursor !== undefined && initialDoc === value
+          ? { anchor: starterCursor } : undefined,
         extensions: [
           EditorState.transactionFilter.of((transaction) => {
             if ((!codeBefore && !codeAfter) ||
@@ -1270,6 +1273,9 @@ const CodeEditor: React.FC<IProps> = React.memo(
       });
 
       editor.current = view; setActiveView(view);
+      if (starterCursor !== undefined && !isTouchEditor && document.activeElement === document.body) {
+        view.focus();
+      }
       let disposed = false;
       if (languageSupport instanceof Promise) {
         void languageSupport.then(extension => {
@@ -1411,7 +1417,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
           : value;
         const mergedCode = replace
           ? { code: importedCode, insertedFrom: 0 }
-          : mergeImportedCode(currentEditableCode, importedCode);
+          : mergeImportedCode(starterCursor !== undefined && currentEditableCode === value ? "" : currentEditableCode, importedCode);
         const nextFullCode = `${codeBefore}${mergedCode.code}${codeAfter}`;
         const cursorPosition = codeBefore.length + mergedCode.insertedFrom;
 
@@ -1451,7 +1457,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
         onChangeRef.current(mergedCode.code);
         setCurrentCode(nextFullCode);
       },
-      [codeAfter, codeBefore, setCurrentCode, value]
+      [codeAfter, codeBefore, setCurrentCode, value, starterCursor]
     );
 
     const handleUploadClick = useCallback(() => {

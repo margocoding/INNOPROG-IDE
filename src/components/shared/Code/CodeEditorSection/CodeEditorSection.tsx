@@ -8,6 +8,7 @@ import type * as Y from "yjs";
 
 interface CodeEditorSectionProps {
   issue?:import("../CodeEditor/diagnostics").Issue; standalone?:boolean; scope?:string;
+  starterCursor?: number;
   code: string;
   setCode: (code: string) => void;
   language: string;
@@ -65,7 +66,7 @@ interface CodeEditorSectionProps {
 
 const CodeEditorSection: React.FC<CodeEditorSectionProps> = React.memo(
   ({
-    issue, standalone, scope, code,
+    issue, standalone, scope, code, starterCursor,
     setCode,
     language,
     currentAnswer,
@@ -111,7 +112,10 @@ const CodeEditorSection: React.FC<CodeEditorSectionProps> = React.memo(
             : { flex: `0 0 ${width}%`, minWidth: 0 }
         }
       >
-        <CodeEditor issue={issue} standalone={standalone} scope={scope}
+        <CodeEditor
+          key={standalone && (language === Language.JAVA || language === Language.CPP) ? language : undefined}
+          starterCursor={starterCursor}
+          issue={issue} standalone={standalone} scope={scope}
           lightTheme={lightTheme}
           onToggleTheme={onToggleTheme}
           value={code}

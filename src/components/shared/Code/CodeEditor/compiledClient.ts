@@ -22,9 +22,9 @@ const root = "file:///tmp/project";
 
 function sources(language: string): CompletionSource[] {
   const local = learningSource(language)[0].autocomplete;
-  const member = language === "cpp" ? /(?:\.|->|::)\w*$/ : /\.\w*$/;
+  const member = /(?:\.|->|::)\w*$/;
   return [
-    (ctx) => (ctx.matchBefore(member) ? null : local(ctx)),
+    (ctx) => (language === "cpp" && ctx.matchBefore(member) ? null : local(ctx)),
     async (ctx) => {
       // JDT also advertises space as a trigger. Avoid opening a list after every word.
       if (!ctx.explicit && ctx.matchBefore(/\s$/)) return null;
@@ -98,6 +98,11 @@ export function connect(
         delete result.documentChanges;
       }
       if (Array.isArray(result?.items)) {
+        if (language === "java") {
+          // Keep the immediate, editable local shorthand instead of a second JDT snippet.
+          result.items = result.items.filter((item: {label: string; kind: number}) =>
+            !(item.label === "sout" && item.kind === 15));
+        }
         for (const item of result.items) {
           // A task may have an immutable prefix. Don't insert imports into it.
           if (restricted) delete item.additionalTextEdits;

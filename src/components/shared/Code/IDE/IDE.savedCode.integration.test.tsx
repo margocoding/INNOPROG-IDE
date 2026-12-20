@@ -130,3 +130,34 @@ it.each([
   expect(container.querySelector(".ide-task-debug .python-debug header")?.textContent).toContain(label);
   expect(documentCode(container)).toBe(code);
 });
+
+it.each([
+  ["java", "public class Main {", 3, 8],
+  ["cpp", "#include <iostream>", 4, 4],
+] as const)("opens a blank %s tab in main and lets the user erase the starter", (lang, first, line, indent) => {
+  window.history.replaceState({}, "", "/?lang=" + lang);
+  sessionStorage.setItem("innoprog:ide:tab-code", "");
+  const {container} = render(<IDE telegramId="" />);
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+  expect(view.state.doc.line(1).text).toBe(first);
+  expect(view.state.selection.main.head).toBe(view.state.doc.line(line).from + indent);
+  expect(sessionStorage.getItem("innoprog:ide:tab-code")).toBe("");
+  act(() => view.dispatch({changes: {from: 0, to: view.state.doc.length}, userEvent: "delete.selection"}));
+  expect(documentCode(container)).toBe("");
+});
+
+it.each(["java", "cpp"])("keeps an existing %s draft verbatim", lang => {
+  window.history.replaceState({}, "", "/?lang=" + lang);
+  sessionStorage.setItem("innoprog:ide:tab-code", "println");
+  const {container} = render(<IDE telegramId="" />);
+  expect(documentCode(container)).toBe("println");
+});
+
+it.each(["java", "cpp"])("leaves a blank %s task under the course's control", async lang => {
+  window.history.replaceState({}, "", "/?lang=" + lang + "&task_id=10006&client_id=123");
+  (api.getTask as jest.Mock).mockResolvedValue({id:10006, task_type:"code", editor_language:lang});
+  (api.getSubmitCode as jest.Mock).mockResolvedValue({status:"success",code:"",has_saved_code:false});
+  const {container} = render(<IDE telegramId="123" />);
+  await waitFor(() => expect(api.getSubmitCode).toHaveBeenCalled());
+  expect(documentCode(container)).toBe("");
+});

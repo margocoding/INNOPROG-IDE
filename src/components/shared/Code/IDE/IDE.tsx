@@ -130,6 +130,24 @@ const DEFAULT_HTML_TEMPLATE = `<!DOCTYPE html>
     <p>Начните редактировать код слева.</p>
   </body>
 </html>`;
+function starter(template: string) {
+  return { code: template.replace("|", ""), cursor: template.indexOf("|") };
+}
+
+const compiledStarters: Partial<Record<Language, ReturnType<typeof starter>>> = {
+  [Language.JAVA]: starter(`public class Main {
+    public static void main(String[] args) {
+        |
+    }
+}`),
+  [Language.CPP]: starter(`#include <iostream>
+
+int main() {
+    |
+    return 0;
+}`),
+};
+
 const DEFAULT_BASH_TEMPLATE = "#!/bin/bash";
 
 const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
@@ -144,7 +162,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     try { return sessionStorage.getItem("innoprog:ide:tab-code"); }
     catch { return null; }
   });
-  const [code, setCode] = useState<string>(tabDraft ?? "");
+  const [draftCode, setCode] = useState<string>(tabDraft ?? "");
+  const [clearedLanguage, setClearedLanguage] = useState<string | null>(null);
   const [output, setOutput] = useState<string>("");
   const [runInputData, setRunInputData] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"editor" | "output">("editor");
@@ -223,6 +242,12 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
     normalizeTaskLanguage(task?.editor_language) ||
     resolveTaskLanguage(taskId, searchParams.get("lang"));
   const language = ((!standalone && isDocument(requestedLanguage)) || (taskId && Object.hasOwn(runtimes,requestedLanguage))) ? resolveTaskLanguage(taskId, null) : requestedLanguage;
+  // Unedited starters belong to the current language, never to the saved draft.
+  // Clearing the editor intentionally must leave it blank until it is reopened.
+  useEffect(() => setClearedLanguage(null), [language]);
+  const starterCode = standalone && draftCode === "" && clearedLanguage !== language
+    ? compiledStarters[language as Language] : undefined;
+  const code = starterCode?.code ?? draftCode;
   const suppliedAnswerId = searchParams.get("answer_id")?.trim() || "";
   // Saved code belongs to the verified user and task. Direct task links may
   // omit the submission ID, so allocate one for this task visit as well.
@@ -1121,13 +1146,14 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
 
       setCode(nextCode);
       if (standalone) {
+        setClearedLanguage(nextCode === "" ? language : null);
         try { sessionStorage.setItem("innoprog:ide:tab-code", nextCode); }
         catch { /* The editor remains usable with storage blocked. */ }
       } else if (loadedDraftKey.current === draftKey) {
         writeTaskCodeDraft(draftKey, nextCode);
       }
     },
-    [standalone, draftKey, isAutoBashTemplateActive, isAutoHtmlTemplateActive, isBashMode, isHtmlMode, taskId]
+    [standalone, language, draftKey, isAutoBashTemplateActive, isAutoHtmlTemplateActive, isBashMode, isHtmlMode, taskId]
   );
 
   const htmlPreviewContent = useMemo(() => {
@@ -1317,6 +1343,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
             <HistoryRoom.Provider value={historyRoom}>
             <CodeEditorSection
               standalone={standaloneEditor}
+              starterCursor={starterCode?.cursor}
               issue={problem}
               scope={JSON.stringify([roomId, taskId, answer_id, lesson?.revision, draftKey])}
               key={roomId || draftKey || "standalone"}

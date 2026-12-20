@@ -5,9 +5,9 @@ import { learning } from "./learning";
 import { waitFor } from "@testing-library/react";
 import { editorCompletion } from "./completionKeys";
 
-function editor() {
+function editor(language = "py") {
   const view = new EditorView({
-    extensions: [editorCompletion, learning("py", false, true), EditorState.allowMultipleSelections.of(true)],
+    extensions: [editorCompletion, learning(language, false, true), EditorState.allowMultipleSelections.of(true)],
   });
   const press = (key: string) =>
     runScopeHandlers(view, new KeyboardEvent("keydown", { key }), "editor");
@@ -58,6 +58,26 @@ test.each(["Enter", "Tab"])("%s accepts the first visible suggestion immediately
     if (key === "Enter") expect(view.state.selection.main.head).toBe(view.state.doc.length);
   } finally {
     clock.mockRestore();
+    view.destroy();
+  }
+});
+
+test.each([
+  ["println", "", 'System.out.println("Hi");'],
+  ["sout", ";", 'System.out.println("Hi");'],
+  ["System.out.pri", "", 'System.out.println("Hi");'],
+  ["System.err.println", "", 'System.err.println("Hi");'],
+  ["print", "", 'System.out.print("Hi");'],
+])("Java completes %s without waiting for a server", async (prefix, suffix, expected) => {
+  const {view, press} = editor("java");
+  try {
+    view.dispatch({changes: {from: 0, insert: prefix + suffix}, selection: {anchor: prefix.length}});
+    startCompletion(view);
+    await waitFor(() => expect(completionStatus(view.state)).toBe("active"));
+    expect(press("Enter")).toBe(true);
+    view.dispatch(view.state.replaceSelection('"Hi"'));
+    expect(view.state.doc.toString()).toBe(expected);
+  } finally {
     view.destroy();
   }
 });

@@ -1,4 +1,4 @@
-import { snippetCompletion, completeFromList } from "@codemirror/autocomplete";
+import { snippetCompletion, completeFromList, type CompletionContext, type Completion } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { hoverTooltip } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
@@ -40,6 +40,8 @@ const help: Record<string, Record<string, string>> = {
     filter: "array.filter(fn)\nОтбирает элементы по условию.",
   },
   java: {
+    print: "System.out.print(x);\nВыводит значение без перевода строки.",
+    printf: "System.out.printf(формат, значения);\nВыводит значения по заданному формату.",
     println: "System.out.println(x);\nВыводит значение и переводит строку.",
     Scanner: "new Scanner(System.in)\nЧитает данные из стандартного ввода.",
   },
@@ -85,10 +87,44 @@ function helpCard(info: string) {
 export function hasPythonHelp(name: string) {
   return Object.prototype.hasOwnProperty.call(help.py, name);
 }
+// Available from the first keystroke, including while JDT is starting.
+const javaPrintMethods = ["println", "print", "printf"];
+
+function javaOutput(ctx: CompletionContext, base: readonly Completion[]) {
+  const word = ctx.matchBefore(/[\w$]*/);
+  if (!word) return null;
+  const line = ctx.state.doc.lineAt(ctx.pos);
+  const before = ctx.state.sliceDoc(line.from, word.from);
+  const stream = /\bSystem\s*\.\s*(out|err)\s*\.\s*$/.test(before);
+  if (/\bSystem\s*\.\s*$/.test(before)) {
+    return { from: word.from, options: ["out", "err", "in"].map(label => ({ label, type: "property" })) };
+  }
+  if (!stream && (/\.\s*$/.test(before) || (!word.text && !ctx.explicit))) return null;
+  const next = ctx.state.sliceDoc(ctx.pos, line.to).trimStart();
+  const suffix = next.startsWith("(") ? "" : "(${})" + (next.startsWith(";") ? "" : ";");
+  const prefix = stream ? "" : "System.out.";
+  const options = javaPrintMethods.map(name =>
+    snippetCompletion(prefix + name + suffix, {
+      label: name, type: "function", boost: name === "println" ? 14 : 12,
+      detail: prefix ? prefix + name + "()" : undefined,
+    }),
+  );
+  if (!stream) {
+    options.push(snippetCompletion("System.out.println" + suffix, {
+      label: "sout", type: "snippet", detail: "System.out.println()", boost: 8,
+    }));
+  }
+  return {
+    from: word.from,
+    options: stream ? options : [...options, ...base, {label: "System", type: "class"}],
+    validFor: /^[\w$]*$/,
+  };
+}
+
 export function learningSource(language: string) {
   const dict = help[language] || {};
   const options = [
-    ...Object.keys(dict).map((label) => ({
+    ...Object.keys(dict).filter(label => language !== "java" || !javaPrintMethods.includes(label)).map((label) => ({
       label,
       type: "function",
       boost: 5,
@@ -107,13 +143,11 @@ export function learningSource(language: string) {
   const source = completeFromList(options);
   return [
     {
-      autocomplete: (
-        ctx: import("@codemirror/autocomplete").CompletionContext,
-      ) =>
-        inText(ctx.state, ctx.pos) ||
-        (language === "sql" && ctx.matchBefore(/\.\w*$/))
-          ? null
-          : source(ctx),
+      autocomplete: (ctx: CompletionContext) => {
+        if (inText(ctx.state, ctx.pos) ||
+            (language === "sql" && ctx.matchBefore(/\.\w*$/))) return null;
+        return language === "java" ? javaOutput(ctx, options) : source(ctx);
+      },
     },
   ];
 }
