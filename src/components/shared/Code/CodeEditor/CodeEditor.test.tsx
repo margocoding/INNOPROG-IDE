@@ -1,3 +1,4 @@
+import { Language } from "../../../../types/task";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as Y from "yjs";
 import { language as activeLanguage } from "@codemirror/language";
@@ -38,6 +39,29 @@ describe("CodeEditor", () => {
   });
 
   beforeEach(() => jest.clearAllMocks());
+
+  it.each(Object.values(Language))("leaves a blank line after pasting over all %s code", language => {
+    const { container } = render(<CodeEditor {...props} language={language} />);
+    const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+    const replace = (insert: string) => act(() => view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert }, userEvent: "input.paste",
+    }));
+    replace("one\ntwo");
+    expect(view.state.doc.toString()).toBe("one\ntwo\n");
+    replace("three\n");
+    expect(view.state.doc.toString()).toBe("three\n");
+    replace("four\n\n");
+    expect(view.state.doc.toString()).toBe("four\n\n");
+  });
+
+  it("changes only pastes at the editable end and keeps the fixed suffix", () => {
+    const { container } = render(<CodeEditor {...props} language="py" value="ab" codeAfter={"\n# end"} />);
+    const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+    act(() => view.dispatch({ changes: { from: 1, insert: "x" }, userEvent: "input.paste" }));
+    expect(view.state.doc.toString()).toBe("axb\n# end");
+    act(() => view.dispatch({ changes: { from: 3, insert: "y" }, userEvent: "input.paste" }));
+    expect(view.state.doc.toString()).toBe("axby\n\n# end");
+  });
 
   it("renders an editable editor and language/file controls", () => {
     const { container } = render(<CodeEditor {...props} language="py" isTeacher />);

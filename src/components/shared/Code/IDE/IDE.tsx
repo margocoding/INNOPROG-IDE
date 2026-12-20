@@ -139,7 +139,8 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const lesson = webSocketData?.lesson;
   const lessonTask = lesson?.task;
   const [task, setTask] = useState<Task | null>(null);
-  const standalone = !searchParams.get("task_id") && !searchParams.get("roomId");
+  const roomId = searchParams.get("roomId");
+  const standalone = !searchParams.get("task_id") && !roomId;
   const [tabDraft] = useState(() => {
     if (!standalone) return null;
     try { return sessionStorage.getItem("innoprog:ide:tab-code"); }
@@ -219,11 +220,14 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       : null;
   const configurationLanguage =
     metadataConfigurationLanguage || fixedConfigurationLanguage;
+  const roomLanguage = roomId ? normalizeTaskLanguage(webSocketData?.language) : null;
+  const urlLanguage = searchParams.get("lang");
   const requestedLanguage =
     configurationLanguage ||
-    (lesson?.revision ? normalizeTaskLanguage(webSocketData?.language || lesson.language) : null) ||
+    roomLanguage ||
+    (lesson?.revision ? normalizeTaskLanguage(lesson.language) : null) ||
     normalizeTaskLanguage(task?.editor_language) ||
-    resolveTaskLanguage(taskId, searchParams.get("lang"));
+    resolveTaskLanguage(taskId, urlLanguage);
   const language = ((!standalone && isDocument(requestedLanguage)) || (taskId && Object.hasOwn(runtimes,requestedLanguage))) ? resolveTaskLanguage(taskId, null) : requestedLanguage;
   // Unedited starters belong to the current language, never to the saved draft.
   // Clearing the editor intentionally must leave it blank until it is reopened.
@@ -237,7 +241,6 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   const answer_id = useMemo(() => suppliedAnswerId || (taskId
     ? (globalThis.crypto?.randomUUID?.() || `ide-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     : null), [suppliedAnswerId, taskId]);
-  const roomId = searchParams.get("roomId");
   const historySocket = webSocketData?.isJoinedRoom ? webSocketData.socket : null;
   const historyRoom = useMemo(() => roomId ? {
     roomId, telegramId, socket: historySocket, lessonRevision: lesson?.revision ?? 0,
@@ -659,15 +662,11 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
   }, [isOpen, runPrimaryAction]);
 
   useEffect(() => {
-    if (webSocketData?.language) {
-      const language: Language = webSocketData.language;
-      setSearchParams((prev: URLSearchParams): URLSearchParams => {
-        prev.set("lang", language);
-
-        return prev;
-      });
-    }
-  }, [setSearchParams, webSocketData?.language]);
+    if (!roomLanguage || roomLanguage === urlLanguage) return;
+    const next = new URLSearchParams(searchParams);
+    next.set("lang", roomLanguage);
+    setSearchParams(next, { replace: true });
+  }, [roomLanguage, urlLanguage, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (webSocketData?.isJoinedRoom) {
@@ -1022,15 +1021,17 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       if (configurationLanguage) {
         return;
       }
+      // Wait for the room broadcast so a stale language cannot restore the old panels.
+      if (roomId && webSocketData) {
+        webSocketData.sendChangeLanguage(lang);
+        return;
+      }
       setSearchParams((prev) => {
         prev.set("lang", lang);
         return prev;
       });
-      if (webSocketData) {
-        webSocketData.sendChangeLanguage(lang);
-      }
     },
-    [configurationLanguage, setSearchParams, webSocketData]
+    [configurationLanguage, roomId, setSearchParams, webSocketData]
   );
 
   const memoizedWebSocketData = useMemo(() => {

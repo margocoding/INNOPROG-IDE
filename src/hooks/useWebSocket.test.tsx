@@ -251,6 +251,34 @@ describe("useWebSocket", () => {
     expect(result.current.joinedCode).toBe("loaded");
   });
 
+  it("refreshes stationary cursor and selection labels on profile sign-in and logout", () => {
+    const socket = createSocket();
+    mockedIo.mockReturnValue(socket);
+    const { result } = renderHook(() => useWebSocket({
+      socketUrl: "https://rooms.test", myTelegramId: "teacher", roomId: "room-1", roomToken: "token",
+    }));
+    const guest = { telegramId: "i42", username: "Ловкий зайка" };
+    const move = () => act(() => {
+      socket.handlers.get("cursor-action")?.({ ...guest, position: [1, 2] });
+      socket.handlers.get("selection-state")?.({ selections: [{ ...guest, line: 1, column: 2 }] });
+    });
+    const update = (profile?: object) => act(() => socket.handlers.get("members-updated")?.({
+      members: [{ telegramId: guest.telegramId, online: true, profile }],
+    }));
+    const check = (name: string) => {
+      expect(result.current.cursors.get("i42")?.username).toBe(name);
+      expect(result.current.selections.get("i42")?.username).toBe(name);
+    };
+    move();
+    check(guest.username);
+    update({ first_name: "Анна", last_name: "Иванова" });
+    check("Анна Иванова");
+    move();
+    check("Анна Иванова");
+    update();
+    check(guest.username);
+  });
+
   it("never overwrites a display name previously entered in this browser", () => {
     localStorage.setItem("innoprog-username", "Моё сохранённое имя");
     const socket = createSocket();

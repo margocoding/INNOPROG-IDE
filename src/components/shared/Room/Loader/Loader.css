@@ -5,8 +5,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(12 13 18 / 72%);
-  backdrop-filter: blur(4px);
+  background: rgb(12 13 18);
 }
 
 .room-loader-card {

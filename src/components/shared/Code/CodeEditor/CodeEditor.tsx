@@ -602,7 +602,7 @@ const CodeEditor: React.FC<IProps> = React.memo(
                     border-bottom: 2px solid ${selectionData.userColor} !important;
                   `,
                     title: `Selected by ${
-                      selectionData.userColor || telegramId
+                      selectionData.username || telegramId
                     }: "${selectionData.selectedText}"`,
                   },
                 });
@@ -977,6 +977,21 @@ const CodeEditor: React.FC<IProps> = React.memo(
         selection: starterCursor !== undefined && initialDoc === value
           ? { anchor: starterCursor } : undefined,
         extensions: [
+          EditorState.transactionFilter.of((transaction) => {
+            if (!transaction.isUserEvent("input.paste") || !transaction.docChanged) return transaction;
+            const doc = transaction.newDoc;
+            const end = codeAfter && doc.sliceString(Math.max(0, doc.length - codeAfter.length)) === codeAfter
+              ? doc.length - codeAfter.length : doc.length;
+            // Keep the newline in the same paste and undo step, before any fixed suffix.
+            if (!end || doc.sliceString(end - 1, end) === "\n") return transaction;
+            let pastedAtEnd = false;
+            transaction.changes.iterChanges((_from, _to, from, to) => {
+              if (from < to && to === end) pastedAtEnd = true;
+            });
+            return pastedAtEnd
+              ? [transaction, { sequential: true, changes: { from: end, insert: "\n" } }]
+              : transaction;
+          }),
           EditorState.transactionFilter.of((transaction) => {
             if ((!codeBefore && !codeAfter) ||
                 !transaction.docChanged || !transaction.annotation(Transaction.userEvent)) return transaction;

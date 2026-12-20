@@ -1,6 +1,7 @@
+import { profileName } from "../utils/roomProfileName";
 import { syncRoomProfile } from "../services/api";
 import type { LessonSelection, RoomLessonState } from '../types/roomLesson';
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { io, Socket } from "socket.io-client";
 import * as Y from "yjs";
@@ -202,6 +203,19 @@ export interface CursorData {
     username?: string;
 }
 
+// Cursor events can predate sign-in. Keep their guest labels for logout.
+function withProfileNames<T extends { username?: string }>(
+    entries: Map<string, T>, names: Map<string, string>,
+) {
+    if (!names.size || !entries.size) return entries;
+    const result = new Map(entries);
+    for (const [id, entry] of entries) {
+        const name = names.get(id);
+        if (name) result.set(id, { ...entry, username: name });
+    }
+    return result;
+}
+
 export const useWebSocket = ({
     socketUrl,
     myTelegramId,
@@ -220,6 +234,7 @@ export const useWebSocket = ({
         Map<
             string,
             {
+                username?: string;
                 editing?: boolean;
                 line?: number;
                 column?: number;
@@ -2174,6 +2189,17 @@ export const useWebSocket = ({
         if (lessonRevision === (lessonRef.current?.revision ?? 0)) queueCodeEdit(update);
     }, [lessonRevision, queueCodeEdit]);
 
+    const names = useMemo(() => {
+        const result = new Map<string, string>();
+        for (const member of roomMembers) {
+            const name = profileName(member);
+            if (name) result.set(member.telegramId, name);
+        }
+        return result;
+    }, [roomMembers]);
+    const namedCursors = useMemo(() => withProfileNames(cursors, names), [cursors, names]);
+    const namedSelections = useMemo(() => withProfileNames(selections, names), [selections, names]);
+
     return {
         socket: socketRef.current,
         boardRoom,
@@ -2181,8 +2207,8 @@ export const useWebSocket = ({
         isConnected,
         isJoinedRoom,
         roomMembers,
-        cursors,
-        selections,
+        cursors: namedCursors,
+        selections: namedSelections,
         myUserColor,
         roomPermissions,
         isTeacher,

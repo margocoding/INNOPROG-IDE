@@ -996,6 +996,23 @@ describe("IDE", () => {
     expect(mockSendChangeLanguage).toHaveBeenCalledWith("js");
   });
 
+  it("renders room run controls from the confirmed language even while the URL lags", () => {
+    window.history.replaceState({}, "", "/?roomId=r1&telegramId=123&lang=cpp");
+    const room = (language: string) => (
+      <IDE telegramId="123" webSocketData={socketData({ language })} />
+    );
+    const { rerender } = render(room("cpp"));
+    expect(screen.getByRole("group", { name: "Режим запуска" })).toBeInTheDocument();
+
+    rerender(room("sql"));
+    expect(screen.getByTestId("editor")).toHaveAttribute("data-language", "sql");
+    expect(screen.queryByRole("group", { name: "Режим запуска" })).toBeNull();
+
+    window.history.replaceState({}, "", "/?roomId=r1&telegramId=123&lang=sql");
+    rerender(room("cpp"));
+    expect(screen.getByRole("group", { name: "Режим запуска" })).toBeInTheDocument();
+  });
+
   it("allows a language change after a platform task is selected", () => {
     window.history.replaceState({}, "", "/?roomId=r1&telegramId=123");
     const lesson = {

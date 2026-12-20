@@ -99,7 +99,7 @@ const Footer: React.FC<FooterProps> = ({
           desktopTaskMode ? "md:flex-row" : "lg:flex-row"
         }`}
       >
-        <div className={`flex w-full items-center gap-3 ${showSeparateActions ? "flex-wrap" : desktopTaskMode ? "md:w-auto" : "lg:w-auto"}`}>
+        <div className={`flex w-full items-center gap-3 ${!taskId ? "min-h-[42px]" : ""} ${showSeparateActions ? "flex-wrap" : desktopTaskMode ? "md:w-auto" : "lg:w-auto"}`}>
         {runModeSelector}
         {showSeparateActions ? (
           <div className="ide-footer-task-actions" role="group" aria-label="Действия с решением">
