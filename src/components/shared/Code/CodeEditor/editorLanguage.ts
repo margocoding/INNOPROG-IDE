@@ -1,3 +1,4 @@
+import { sqlIndent } from "./sqlIndent";
 import { blockIndent, goOpeningBrace } from "./blockIndent";
 import { python } from "@codemirror/lang-python";
 import { StreamLanguage } from "@codemirror/language";
@@ -34,7 +35,7 @@ const optionalLanguages: Record<string, () => Promise<Extension>> = {
   [Language.CPP]: () => import("@codemirror/lang-cpp").then((m) => m.cpp()),
   [Language.JAVA]: () => import("@codemirror/lang-java").then((m) => m.java()),
   [Language.SQL]: () =>
-    import("@codemirror/lang-sql").then((m) => m.sql({ dialect: m.SQLite })),
+    import("@codemirror/lang-sql").then((m) => [m.sql({ dialect: m.SQLite, upperCaseKeywords: true }), sqlIndent]),
   [Language.DART]: () =>
     import("@codemirror/legacy-modes/mode/clike").then((m) =>
       StreamLanguage.define(m.dart),

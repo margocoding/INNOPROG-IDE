@@ -1,3 +1,4 @@
+import { sqlHelp, sqlTemplates } from "./sqlLearning";
 import { snippetCompletion, completeFromList, type CompletionContext, type Completion } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { hoverTooltip } from "@codemirror/view";
@@ -45,12 +46,7 @@ const help: Record<string, Record<string, string>> = {
     println: "System.out.println(x);\nВыводит значение и переводит строку.",
     Scanner: "new Scanner(System.in)\nЧитает данные из стандартного ввода.",
   },
-  sql: {
-    SELECT: "SELECT поля FROM таблица\nВыбирает указанные столбцы.",
-    WHERE: "WHERE условие\nОтбирает строки до группировки.",
-    COUNT: "COUNT(*)\nСчитает строки.",
-    JOIN: "JOIN таблица ON условие\nСоединяет строки двух таблиц.",
-  },
+  sql: sqlHelp,
 };
 const loops = "for (int ${i} = 0; ${i} < ${n}; ++${i}) {\n\t${}\n}";
 const templates: Record<string, Record<string, string>> = {
@@ -66,7 +62,7 @@ const templates: Record<string, Record<string, string>> = {
     for: loops.replace("int ", "let "),
     function: "function ${name}(${args}) {\n\t${}\n}",
   },
-  sql: { SELECT: "SELECT ${*} FROM ${table} WHERE ${condition};${}" },
+  sql: sqlTemplates,
 };
 function helpCard(info: string) {
   const dom = document.createElement("div");
@@ -126,26 +122,33 @@ export function learningSource(language: string) {
   const options = [
     ...Object.keys(dict).filter(label => language !== "java" || !javaPrintMethods.includes(label)).map((label) => ({
       label,
-      type: "function",
-      boost: 5,
+      type: language === "sql" ? "keyword" : "function",
+      // Match the SQLite keyword rank so CodeMirror merges identical entries.
+      boost: language === "sql" ? -1 : 5,
     })),
     ...Object.entries(templates[language] || {}).map(([label, text]) =>
       snippetCompletion(text, {
         label,
         type: "snippet",
         detail: "Шаблон",
+        info: language === "sql" ? dict[label] : undefined,
         boost: 10,
       }),
     ),
   ];
   const inText = (s: EditorState, p: number) =>
-    /String|Comment/.test(syntaxTree(s).resolveInner(p, -1).name);
+    /String|Comment|QuotedIdentifier/.test(syntaxTree(s).resolveInner(p, -1).name);
   const source = completeFromList(options);
+  const withoutOn = language === "sql"
+    ? completeFromList(options.filter(item => item.label !== "JOIN" || item.type !== "snippet"))
+    : null;
   return [
     {
       autocomplete: (ctx: CompletionContext) => {
         if (inText(ctx.state, ctx.pos) ||
             (language === "sql" && ctx.matchBefore(/\.\w*$/))) return null;
+        if (withoutOn && ctx.matchBefore(/\b(?:CROSS|NATURAL(?:\s+(?:LEFT|RIGHT|FULL|INNER)(?:\s+OUTER)?)?)\s+\w*$/i))
+          return withoutOn(ctx);
         return language === "java" ? javaOutput(ctx, options) : source(ctx);
       },
     },
@@ -155,7 +158,7 @@ export function learning(language: string, tips: boolean, complete: boolean) {
   const dict = help[language] || {};
   const data = learningSource(language);
   const inText = (s: EditorState, p: number) =>
-    /String|Comment/.test(syntaxTree(s).resolveInner(p, -1).name);
+    /String|Comment|QuotedIdentifier/.test(syntaxTree(s).resolveInner(p, -1).name);
   return [
     complete && (help[language] || templates[language])
       ? EditorState.languageData.of(() => data)
