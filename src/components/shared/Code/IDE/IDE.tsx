@@ -1,3 +1,4 @@
+import { compiledStarters } from "../CodeEditor/compiledStarters";
 import { debugLanguage, DebugLauncher, ObservedDebug, sourceKey } from "../CodeEditor/debugger";
 import PythonDebugger, {DebugPanel} from "../CodeEditor/PythonDebugger";
 import type { EditorView } from "@codemirror/view";
@@ -130,24 +131,6 @@ const DEFAULT_HTML_TEMPLATE = `<!DOCTYPE html>
     <p>Начните редактировать код слева.</p>
   </body>
 </html>`;
-function starter(template: string) {
-  return { code: template.replace("|", ""), cursor: template.indexOf("|") };
-}
-
-const compiledStarters: Partial<Record<Language, ReturnType<typeof starter>>> = {
-  [Language.JAVA]: starter(`public class Main {
-    public static void main(String[] args) {
-        |
-    }
-}`),
-  [Language.CPP]: starter(`#include <iostream>
-
-int main() {
-    |
-    return 0;
-}`),
-};
-
 const DEFAULT_BASH_TEMPLATE = "#!/bin/bash";
 
 const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {

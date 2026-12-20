@@ -76,7 +76,7 @@ export function connect(
     const client = new LSPClient({
       rootUri: root,
       timeout: 45000,
-      extensions: [checkedDiagnostics()],
+      extensions: [checkedDiagnostics(language)],
     });
     const handlers = new Set<(raw: string) => void>();
     let installed = false;

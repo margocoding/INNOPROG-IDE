@@ -1,6 +1,7 @@
+import { cppStarter } from "./compiledStarters";
 import { ChangeSet, Text } from "@codemirror/state";
 import type { CompletionResult } from "@codemirror/autocomplete";
-import { checkedCompletion, inDocument } from "./serverResults";
+import { checkedCompletion, inDocument, visibleDiagnostics } from "./serverResults";
 
 test("discard a replayed change while mapping imports by original index", () => {
   const change = ChangeSet.of({from: 1, insert: "y"}, 1);
@@ -60,4 +61,15 @@ test("publish valid diagnostics alongside an obsolete line without throwing", ()
   } finally {
     plugin.mockRestore();
   }
+});
+
+test("only the unedited C++ starter skips the unused iostream warning", () => {
+  const doc = Text.of(cppStarter.code.split("\n"));
+  const range = {start: {line: 0, character: 0}, end: {line: 0, character: 1}};
+  const unused = {range, code: "unused-includes"};
+  const error = {range, code: "pp_file_not_found"};
+  expect(visibleDiagnostics(doc, [unused, error], "cpp")).toEqual([error]);
+  expect(visibleDiagnostics(doc, [unused], "java")).toEqual([unused]);
+  const edited = Text.of(cppStarter.code.replace("return 0", "return 1").split("\n"));
+  expect(visibleDiagnostics(edited, [unused], "cpp")).toEqual([unused]);
 });

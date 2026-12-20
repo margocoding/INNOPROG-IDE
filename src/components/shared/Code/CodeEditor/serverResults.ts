@@ -1,9 +1,10 @@
+import { cppStarter } from "./compiledStarters";
 import type { CompletionResult } from "@codemirror/autocomplete";
 import { LSPPlugin, serverDiagnostics } from "@codemirror/lsp-client";
 import type { Text } from "@codemirror/state";
 
 type Position = { line: number; character: number };
-type Diagnostic = { range: { start: Position; end: Position } };
+type Diagnostic = { code?: string | number; range: { start: Position; end: Position } };
 
 export function inDocument(doc: Text, { range: { start, end } }: Diagnostic) {
   const valid = ({ line, character }: Position) =>
@@ -13,7 +14,15 @@ export function inDocument(doc: Text, { range: { start, end } }: Diagnostic) {
     (start.line < end.line || (start.line === end.line && start.character <= end.character));
 }
 
-export function checkedDiagnostics() {
+export function visibleDiagnostics(doc: Text, items: Diagnostic[], language?: string) {
+  // clangd flags iostream before the learner has typed their first cin or cout.
+  const isStarter = language === "cpp" && doc.length === cppStarter.code.length &&
+    doc.toString() === cppStarter.code;
+  return items.filter(item => inDocument(doc, item) &&
+    !(isStarter && item.code === "unused-includes" && item.range.start.line === 0));
+}
+
+export function checkedDiagnostics(language?: string) {
   const extension = serverDiagnostics();
   const method = "textDocument/publishDiagnostics";
   const publish = extension.notificationHandlers![method];
@@ -24,7 +33,7 @@ export function checkedDiagnostics() {
     const doc = plugin.syncedDoc;
     return publish(client, {
       ...params,
-      diagnostics: params.diagnostics.filter((item: Diagnostic) => inDocument(doc, item)),
+      diagnostics: visibleDiagnostics(doc, params.diagnostics, language),
     });
   };
   return extension;
