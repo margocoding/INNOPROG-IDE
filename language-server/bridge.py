@@ -54,14 +54,19 @@ async def receive(ws, writer, path):
         await write(writer, validate(json.loads(raw), path, False))
 
 
+async def read_frame(reader):
+    headers = await reader.readuntil(b"\r\n\r\n")
+    size = int(next(line.split(b":", 1)[1] for line in headers.splitlines()
+                    if line.lower().startswith(b"content-length:")))
+    if not 0 < size <= 4 * 1024 * 1024:
+        raise ValueError()
+    data = await reader.readexactly(size)
+    return data
+
+
 async def forward(ws, reader, writer):
     while True:
-        headers = await reader.readuntil(b"\r\n\r\n")
-        size = int(next(line.split(b":", 1)[1] for line in headers.splitlines()
-                        if line.lower().startswith(b"content-length:")))
-        if not 0 < size <= 4 * 1024 * 1024:
-            raise ValueError()
-        data = await reader.readexactly(size)
+        data = await read_frame(reader)
         msg = json.loads(data)
         if "id" in msg and "method" in msg:
             # No client-side commands, remote filesystem access or configuration.
@@ -106,11 +111,18 @@ async def worker_streams(path):
         try:
             yield reader, writer
         finally:
-            # Eclipse can keep running after stdin closes. Request explicit exit.
-            with suppress(ConnectionError, TimeoutError):
-                async with asyncio.timeout(2):
+            # Keep the socket open until Docker finishes forwarding stdout.
+            # Eclipse may retain the process after EOF without an explicit exit.
+            with suppress(ConnectionError, TimeoutError, asyncio.IncompleteReadError, ValueError):
+                async with asyncio.timeout(6):
                     await write(writer, {"jsonrpc": "2.0", "id": "end", "method": "shutdown"})
+                    while json.loads(await read_frame(reader)).get("id") != "end":
+                        pass
+            with suppress(ConnectionError, TimeoutError):
+                async with asyncio.timeout(5):
                     await write(writer, {"jsonrpc": "2.0", "method": "exit"})
+                    while await reader.read(16384):
+                        pass
             writer.close()
         return
 

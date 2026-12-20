@@ -32,7 +32,7 @@ PREFS
   config=config_linux
   if [ "$(uname -m)" = aarch64 ]; then config=config_linux_arm; fi
   cp -r "/opt/jdt/$config" /tmp/config
-  exec java -Xms32m -Xmx384m -XX:ActiveProcessorCount=2 -Duser.home=/tmp \
+  exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xms32m -Xmx384m -XX:ActiveProcessorCount=2 -Duser.home=/tmp \
     -Declipse.application=org.eclipse.jdt.ls.core.id1 \
     -Dosgi.bundles.defaultStartLevel=4 -Declipse.product=org.eclipse.jdt.ls.core.product \
     -Dosgi.checkConfiguration=true -Dosgi.sharedConfiguration.area.readOnly=true \

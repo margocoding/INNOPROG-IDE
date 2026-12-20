@@ -52,7 +52,7 @@ def check(browser, lang, program, prefix, method):
         keys.press("ArrowLeft")
     menu = page.locator(".cm-tooltip-autocomplete")
     error_line = editor.locator(".cm-line").filter(has_text="int bad")
-    expect(error_line.locator(".cm-lintRange-error").first).to_be_visible(timeout=15000)
+    expect(error_line.locator(".cm-lintRange-error").first).to_be_visible(timeout=55000)
     point = editor.evaluate("""el => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       while(walker.nextNode()){

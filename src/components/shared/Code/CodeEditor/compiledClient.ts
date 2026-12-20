@@ -75,7 +75,7 @@ export function connect(
     }
     const client = new LSPClient({
       rootUri: root,
-      timeout: 20000,
+      timeout: 45000,
       extensions: [serverDiagnostics()],
     });
     const handlers = new Set<(raw: string) => void>();
