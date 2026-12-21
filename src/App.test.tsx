@@ -83,3 +83,21 @@ test('standalone board starts on demand and is absent on task pages', () => {
   render(<App />);
   expect(screen.queryByRole('button', { name: 'Открыть доску' })).toBeNull();
 });
+
+test('another tab writing a guest ID does not change the active room connection', () => {
+  const key = 'innoprog-room-client-id:guest-tabs';
+  window.history.pushState({}, '', '/?roomId=guest-tabs');
+  localStorage.setItem(key, 'i123');
+  try {
+    const view = render(<App data-render="one" />);
+    const initial = mockUseWebSocket.mock.calls.at(-1)?.[0];
+    const count = mockUseWebSocket.mock.calls.length;
+    expect(initial).toMatchObject({ roomId: 'guest-tabs', myTelegramId: null });
+    localStorage.setItem(key, 'i456');
+    view.rerender(<App data-render="two" />);
+    expect(mockUseWebSocket.mock.calls.length).toBeGreaterThan(count);
+    expect(mockUseWebSocket.mock.calls.at(-1)?.[0]).toBe(initial);
+  } finally {
+    localStorage.removeItem(key);
+  }
+});

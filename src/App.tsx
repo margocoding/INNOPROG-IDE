@@ -40,14 +40,11 @@ const App = React.memo(() => {
   const urlTelegramId = activeRoomId
     ? roomBootstrap?.telegramId || null
     : searchParams.get("telegramId");
-  const savedTelegramId = localStorage.getItem("telegramId");
-  const savedRoomClientId = activeRoomId
-    ? localStorage.getItem(`innoprog-room-client-id:${activeRoomId}`)
-    : null;
-  const telegramId =
-    (activeRoomId
-      ? urlTelegramId || savedRoomClientId
-      : urlTelegramId || telegramWebAppUserId || savedTelegramId);
+  // The socket owns the identity returned by the room service. A guest ID
+  // written by another tab must never restart this tab's connection.
+  const telegramId = activeRoomId
+    ? urlTelegramId
+    : urlTelegramId || telegramWebAppUserId || localStorage.getItem("telegramId");
 
   useEffect(() => {
     if (activeRoomId && urlTelegramId) {

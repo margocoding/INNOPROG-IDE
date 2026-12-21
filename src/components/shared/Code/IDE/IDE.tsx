@@ -104,6 +104,7 @@ interface WebSocketData {
   hasDurableStorageError?: boolean;
   isPersistRetrying?: boolean;
   isSessionReplaced?: boolean;
+  resumeRoomSession?: () => void;
   isCodeQueueRestored?: boolean;
   bindYDoc?: (doc: Y.Doc | null) => void;
 }
@@ -533,6 +534,7 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
 
   const taskPending = Boolean(taskId && !roomId && !taskLoadFailed &&
     (!taskDataReady || (answer_id && !initialCodeReady && !initialCodeLoadFailed)));
+  const resumeRoom = roomId && webSocketData?.isSessionReplaced ? webSocketData.resumeRoomSession : undefined;
   const isRoomLoading = Boolean(
     roomId && !hasJoinedOnce && showBlockingLoader &&
     (!webSocketData?.isConnected || !webSocketData?.isJoinedRoom)
@@ -1201,12 +1203,12 @@ const IDE: React.FC<IDEProps> = React.memo(({ webSocketData, telegramId }) => {
       style={debugging && debugHeight ? { height: debugHeight, minHeight: 0 } : undefined}
       data-host-expanded={isEmbeddedApp && hostExpanded ? "" : undefined}
       ref={(workspace) => {
-        workspace?.toggleAttribute("inert", isRoomLoading);
+        workspace?.toggleAttribute("inert", isRoomLoading || !!resumeRoom);
       }}
     >
       {taskPending && <EditorSkeleton message="Загрузка задания" />}
       {taskLoadFailed && <div role="alert" className="ide-load-failure">Не удалось загрузить задание. Обновите страницу.</div>}
-      {isRoomLoading && (
+      {resumeRoom ? <Loader onResume={resumeRoom} /> : isRoomLoading && (
         <Loader
           message={webSocketData?.connectionError || (
             webSocketData?.isConnected

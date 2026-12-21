@@ -1103,6 +1103,42 @@ describe("useWebSocket", () => {
     expect(result.current.isConnected).toBe(false);
   });
 
+  it("waits for other tabs entering the same room and ignores a stale queued entry", async () => {
+    const pending = new Map<string, () => Promise<boolean>>();
+    const previous = Object.getOwnPropertyDescriptor(navigator, "locks");
+    Object.defineProperty(navigator, "locks", { configurable: true, value: {
+      request: (name: string, enter: () => Promise<boolean>) =>
+        new Promise<boolean>((resolve) => {
+          pending.set(name, async () => {
+            const result = await enter();
+            resolve(result);
+            return result;
+          });
+        }),
+    } });
+    try {
+      mockedIo.mockReturnValue(createSocket());
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true, json: async () => ({ roomToken: "token", telegramId: "i123" }),
+      });
+      const { rerender } = renderHook((roomId: string) => useWebSocket({
+        socketUrl: "https://rooms.test", myTelegramId: null, roomId, roomToken: null,
+      }), { initialProps: "old" });
+      rerender("new");
+      expect(global.fetch).not.toHaveBeenCalled();
+      await act(async () => {
+        expect(await pending.get("innoprog:room-entry:old")!()).toBe(false);
+        expect(await pending.get("innoprog:room-entry:new")!()).toBe(true);
+      });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledWith("https://rooms.test/api/room/new/token",
+        expect.objectContaining({ credentials: "include" }));
+    } finally {
+      if (previous) Object.defineProperty(navigator, "locks", previous);
+      else Reflect.deleteProperty(navigator, "locks");
+    }
+  });
+
   it("requests an anonymous room token without persisting the secret", async () => {
     const socket = createSocket();
     mockedIo.mockReturnValue(socket);
@@ -1631,6 +1667,27 @@ describe("useWebSocket", () => {
     expect(firstInstance).toBeTruthy();
     expect(secondInstance).toBeTruthy();
     expect(secondInstance).not.toBe(firstInstance);
+  });
+
+  it("rejoins a replaced tab only by explicit request", () => {
+    const socket = createSocket();
+    mockedIo.mockReturnValue(socket);
+    const { result } = renderHook(() => useWebSocket({
+      socketUrl: "wss://rooms.test", myTelegramId: "i123",
+      roomId: "room-1", roomToken: "guest-token",
+    }));
+    socket.connected = false;
+    socket.disconnected = true;
+    act(() => {
+      socket.handlers.get("room-session-replaced")?.();
+      socket.handlers.get("disconnect")?.("io server disconnect");
+      window.dispatchEvent(new Event("focus"));
+      jest.advanceTimersByTime(2000);
+    });
+    expect(socket.connect).not.toHaveBeenCalled();
+    act(() => result.current.resumeRoomSession());
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    expect(mockedIo).toHaveBeenCalledTimes(1);
   });
 
   it("reconnects the same socket after an explicit server disconnect", () => {

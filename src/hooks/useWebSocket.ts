@@ -14,6 +14,7 @@ import { RoomPermissions } from "../types/room";
 import { Language } from "../types/task";
 import { isRoomTokenExpired } from "../utils/roomToken";
 import {
+    withRoomEntryLock,
     clearRoomLaunchCode,
     clearRoomSessionToken,
     saveRoomSession,
@@ -381,13 +382,16 @@ export const useWebSocket = ({
             ? savedGeneratedTelegramId
             : undefined;
 
-        const request = (async () => {
+        const request = withRoomEntryLock(currentRoomId, async () => {
+            if (roomIdRef.current !== currentRoomId) return false;
             const launchCode = roomLaunchCodeRef.current;
             const requestRoomToken = (useLaunchCode = Boolean(launchCode)) => fetch(
                 `${getRoomApiBase(socketUrlRef.current)}/${encodeURIComponent(currentRoomId)}/${useLaunchCode ? "launch" : "token"}`,
                 {
                     method: "POST",
                     credentials: "include",
+                    // A stalled response must not block other tabs indefinitely.
+                    signal: globalThis.AbortSignal?.timeout?.(15000),
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(useLaunchCode
                         ? {
@@ -445,7 +449,7 @@ export const useWebSocket = ({
             saveRoomSession(currentRoomId, generatedTelegramId, roomTokenRef.current);
             setMyUserColor(REFERENCE_BLUE);
             return true;
-        })();
+        });
 
         roomTokenRequestRef.current = request;
 
@@ -2041,6 +2045,14 @@ export const useWebSocket = ({
         suspendHiddenSocket,
     ]);
 
+    const resumeRoomSession = useCallback(() => {
+        const socket = socketRef.current;
+        if (!sessionReplacedRef.current || !socket?.disconnected || roomTabHidden()) return;
+        resumeHiddenSocket();
+        shouldReconnectRef.current = true;
+        socket.connect();
+    }, [resumeHiddenSocket, roomTabHidden]);
+
     const sendCursorPosition = useCallback(
         (position: [number, number]) => {
             if (socketRef.current?.connected && roomIdRef.current && !completed && roomPermissions.studentCursorEnabled) {
@@ -2234,6 +2246,7 @@ export const useWebSocket = ({
         hasDurableStorageError,
         isPersistRetrying,
         isSessionReplaced,
+        resumeRoomSession,
         isCodeQueueRestored,
         bindYDoc,
     };

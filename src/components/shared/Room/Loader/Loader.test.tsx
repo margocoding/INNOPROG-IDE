@@ -1,8 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "fs";
 import Loader from "./Loader";
 
 describe("Loader", () => {
+  it("offers an explicit tab transfer instead of a connection failure", () => {
+    const resume = jest.fn();
+    render(<Loader onResume={resume} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(resume).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Продолжить здесь" }));
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
   it("shows connection progress and errors", () => {
     const { rerender } = render(<Loader />);
     const status = screen.getByRole("status", { name: "Подключение к комнате…" });

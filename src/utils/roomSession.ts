@@ -65,3 +65,11 @@ export function readRoomSessionBootstrap(roomId: string): RoomSessionBootstrap {
   roomBootstraps.set(roomId, bootstrap);
   return bootstrap;
 }
+
+// Two first visits without a cookie would otherwise create different guests.
+// Let the browser install the HttpOnly cookie before the next tab asks for a
+// token. No credentials are sent between tabs or stored in shared JS storage.
+export async function withRoomEntryLock<T>(roomId: string, enter: () => Promise<T>): Promise<T> {
+  if (!navigator.locks?.request) return enter();
+  return await navigator.locks.request(`innoprog:room-entry:${roomId}`, enter);
+}

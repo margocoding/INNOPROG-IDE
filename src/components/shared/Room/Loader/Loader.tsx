@@ -4,12 +4,27 @@ import "./Loader.css";
 interface LoaderProps {
   message?: string;
   isError?: boolean;
+  onResume?: () => void;
 }
 
 export default function Loader({
   message = "Подключение к комнате…",
   isError = false,
+  onResume,
 }: LoaderProps) {
+  if (onResume) return createPortal(
+    <div className="room-loader-overlay">
+      <div className="room-loader-card bg-ide-secondary border-ide-border text-ide-text-primary" role="status">
+        <p className="text-base font-semibold">Комната открыта в другой вкладке</p>
+        <p className="mt-2 text-sm text-ide-text-secondary">Можно продолжить там или перенести работу в эту вкладку.</p>
+        <button type="button" className="mt-4 rounded-xl bg-[#9c78ff] px-4 py-2 text-white" onClick={onResume}>
+          Продолжить здесь
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+
   const isErrorState =
     isError || message.includes("Ошибка") || message.includes("потеряно");
 
