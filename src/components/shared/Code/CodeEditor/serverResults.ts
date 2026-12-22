@@ -1,9 +1,10 @@
 import type { CompletionResult } from "@codemirror/autocomplete";
 import { LSPPlugin, serverDiagnostics } from "@codemirror/lsp-client";
+import { pythonLanguage } from "@codemirror/lang-python";
 import type { Text } from "@codemirror/state";
 
 type Position = { line: number; character: number };
-type Diagnostic = { code?: string | number; range: { start: Position; end: Position } };
+type Diagnostic = { source?: string; message?: string; code?: string | number; range: { start: Position; end: Position } };
 
 export function inDocument(doc: Text, { range: { start, end } }: Diagnostic) {
   const valid = ({ line, character }: Position) =>
@@ -14,8 +15,28 @@ export function inDocument(doc: Text, { range: { start, end } }: Diagnostic) {
 }
 
 export function visibleDiagnostics(doc: Text, items: Diagnostic[], language?: string) {
+  let tree: ReturnType<typeof pythonLanguage.parser.parse> | undefined;
   return items.filter(item => {
     if (!inDocument(doc, item)) return false;
+    // Pyright models dict.get as optional even when the dictionary itself
+    // supplies every key. Keep warnings for known non-orderable value types.
+    if (language === "python" && item.source === "Pyright" &&
+        item.code === "reportGeneralTypeIssues" && item.message?.includes("_T@get") &&
+        / -> \((Unknown|int|float|bool|str|bytes) \| None\),/.test(item.message) &&
+        item.message.includes('parameter "key"') && item.message.includes("SupportsRichComparison")) {
+      const { start, end } = item.range;
+      const from = doc.line(start.line + 1).from + start.character;
+      const to = doc.line(end.line + 1).from + end.character;
+      tree ??= pythonLanguage.parser.parse(doc.toString());
+      const member = tree.resolveInner(from, 1).parent;
+      const call = member?.parent?.parent;
+      if (member?.name === "MemberExpression" && member.from === from && member.to === to &&
+          call?.name === "CallExpression") {
+        const match = /^(max|min|sorted)\s*\(\s*([\p{XID_Start}_]\p{XID_Continue}*)\s*,\s*key\s*=\s*\2\s*\.\s*get\s*,?\s*\)$/u
+          .exec(doc.sliceString(call.from, call.to));
+        if (match && item.message.includes(`in function "${match[1]}"`)) return false;
+      }
+    }
     if (language !== "cpp" || item.code !== "unused-includes") return true;
     const line = doc.line(item.range.start.line + 1).text;
     return !/^\s*#\s*include\s*(?:<iostream>|"iostream")/.test(line);

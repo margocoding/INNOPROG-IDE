@@ -27,7 +27,7 @@ export function connect(
   const client = new LSPClient({
     rootUri: "file:///project",
     initializationOptions: { files },
-    extensions: [checkedDiagnostics()],
+    extensions: [checkedDiagnostics("python")],
   });
   let active = true;
   worker.onmessage = ({ data }) => {
