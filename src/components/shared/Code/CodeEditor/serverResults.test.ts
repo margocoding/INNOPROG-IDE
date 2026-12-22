@@ -85,29 +85,3 @@ test.each(["#include <iostream>", '  # include "iostream"', "#include<iostream> 
       .toEqual([unused(0), unused(2)]);
   },
 );
-
-test.each([
-  ["answer = max(frequency, key=frequency.get)", "Unknown", false],
-  ["min(счёт,\n key = счёт.get,\n)", "int", false],
-  ["sorted(d, key=d.get)", "str", false],
-  ["max(other, key=d.get)", "int", true],
-  ["max(d, key=d.get)", "dict[str, int]", true],
-  ["max(d, key=d.get)", "int | None", true],
-  ["max(d, key=d.get())", "int", true],
-  ["custom.max(d, key=d.get)", "int", true],
-] as const)("Python key diagnostics for %s (%s)", (source, value, keep) => {
-  const doc = Text.of(source.split("\n"));
-  const line = doc.lineAt(source.indexOf(".get"));
-  const start = line.text.lastIndexOf("=") + 1;
-  const diagnostic = {
-    source: "Pyright", code: "reportGeneralTypeIssues",
-    message: `Argument of type "Overload[(__key: Unknown, /) -> (${value} | None), (__key: Unknown, __default: Unknown | _T@get, /) -> (Unknown | _T@get)]" cannot be assigned to parameter "key" of type "(_T@max) -> SupportsRichComparison" in function "${source.match(/(min|max|sorted)/)![0]}"`,
-    range: {
-      start: {line: line.number - 1, character: start + line.text.slice(start).search(/\S/)},
-      end: {line: line.number - 1, character: line.text.indexOf(".get") + 4},
-    },
-  };
-  const unrelated = {...diagnostic, message: "Other type error"};
-  expect(visibleDiagnostics(doc, [diagnostic, unrelated], "python"))
-    .toEqual(keep ? [diagnostic, unrelated] : [unrelated]);
-});

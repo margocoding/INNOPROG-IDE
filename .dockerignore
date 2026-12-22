@@ -7,3 +7,4 @@ coverage
 npm-debug.log*
 language-server
 deploy
+.pyright-build

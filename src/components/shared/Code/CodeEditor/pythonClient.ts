@@ -13,7 +13,7 @@ import { keymap, EditorView } from "@codemirror/view";
 import { autocompletion } from "@codemirror/autocomplete";
 import { learningSource, hasPythonHelp } from "./learning";
 import { setDiagnostics } from "@codemirror/lint";
-import url from "@typefox/pyright-browser/dist/pyright.worker.js?url";
+import url from "../../../../../.pyright-build/pyright.worker.js?url";
 import files from "virtual:python-stdlib";
 
 export function connect(
@@ -26,8 +26,7 @@ export function connect(
   const handlers = new Set<(s: string) => void>();
   const client = new LSPClient({
     rootUri: "file:///project",
-    initializationOptions: { files },
-    extensions: [checkedDiagnostics("python")],
+    extensions: [checkedDiagnostics()],
   });
   let active = true;
   worker.onmessage = ({ data }) => {
@@ -59,10 +58,13 @@ export function connect(
     if (active) console.warn("Не удалось запустить Pyright");
   };
   worker.onerror = fail;
-  worker.postMessage({ type: "browser/boot", mode: "foreground" });
+  worker.postMessage({ type: "browser/boot", files });
   client.connect({
     send: (s) => {
       const message = JSON.parse(s);
+      if (message.method === "initialize") {
+        message.params.workspaceFolders = [{ uri: message.params.rootUri, name: "project" }];
+      }
       // The short Russian card already documents these built-ins.
       if (message.method === "textDocument/hover") {
         const { line, character } = message.params.position;

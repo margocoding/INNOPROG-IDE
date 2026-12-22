@@ -173,3 +173,19 @@ After checking out the exact pushed commit on Edge, run
 frontend image to the zero-downtime deployment guard. Its public Vite assets
 stay available to open tabs for one more release. The current build takes
 precedence. Standalone builds start without a previous release.
+
+### Python language server
+
+`npm start` and `npm run build` build a dedicated browser worker from the
+Microsoft Pyright release pinned in `scripts/pyright/build.mjs`. The first
+build downloads the source archive from GitHub and verifies its SHA-256.
+The ignored `.pyright-build/` directory caches the archive and generated files.
+Keep the npm `pyright` version (used for typeshed), source tag and digest in
+sync when upgrading. The worker uses Pyright's in-memory filesystem and a
+Python 3.11 host with no interpreter or disk access.
+
+`scripts/pyright/dict-key.patch` adjusts argument inference for built-in
+`max`, `min` and `sorted` when the same dictionary supplies both the keys and
+the bound `get` method. Recheck the upstream behavior before carrying this
+patch forward. Run `npm run pyright && node scripts/pyright/check-worker.mjs` to test
+raw LSP diagnostics, edits, completion, hover, navigation and rename.

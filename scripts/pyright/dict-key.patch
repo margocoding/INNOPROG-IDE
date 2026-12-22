@@ -1,0 +1,37 @@
+--- a/typeEvaluator.ts
++++ b/typeEvaluator.ts
+@@ -13878,1 +13878,29 @@
++    // When the built-in iterates d itself, d.get receives existing keys.
++    // Use the bound lookup signature only for this argument. In particular,
++    // a nullable or non-orderable value type still fails the normal checks.
++    function getExistingKeyLookup(expr: ExpressionNode, fn: FunctionType): Type | undefined {
++        if (!FunctionType.isBuiltIn(fn, ['builtins.max', 'builtins.min', 'builtins.sorted']) ||
++            expr.nodeType !== ParseNodeType.MemberAccess || expr.d.member.d.value !== 'get' ||
++            expr.d.leftExpr.nodeType !== ParseNodeType.Name) {
++            return undefined;
++        }
++        const arg = expr.parent;
++        const call = arg?.parent;
++        if (arg?.nodeType !== ParseNodeType.Argument || call?.nodeType !== ParseNodeType.Call ||
++            call.d.args[1] !== arg || arg.d.name?.d.value !== 'key') {
++            return undefined;
++        }
++        const first = call.d.args[0].d;
++        if (first.argCategory !== ArgCategory.Simple || first.name ||
++            first.valueExpr.nodeType !== ParseNodeType.Name || first.valueExpr.d.value !== expr.d.leftExpr.d.value ||
++            call.d.args.slice(2).some((a) => !a.d.name || a.d.argCategory !== ArgCategory.Simple)) {
++            return undefined;
++        }
++        const receiver = getTypeOfExpression(expr.d.leftExpr).type;
++        if (isClassInstance(receiver) && ClassType.isBuiltIn(receiver, 'dict')) {
++            return getTypeOfBoundMember(undefined, receiver, '__getitem__')?.type;
++        }
++        return undefined;
++    }
++
+     function validateArgType(
+@@ -13941,1 +13969,4 @@
+                 argType = exprTypeResult.type;
++                if (argParam.paramName === 'key' && typeResult) {
++                    argType = getExistingKeyLookup(argParam.argument.valueExpression, typeResult.type) ?? argType;
++                }
