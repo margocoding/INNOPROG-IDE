@@ -1,4 +1,4 @@
-import { checkedCompletion, checkedDiagnostics } from "./serverResults";
+import { checkedCompletion, checkedDiagnostics, EditorClient } from "./serverResults";
 import {
   autocompletion,
   startCompletion,
@@ -6,7 +6,6 @@ import {
 } from "@codemirror/autocomplete";
 import { setDiagnostics } from "@codemirror/lint";
 import {
-  LSPClient,
   hoverTooltips,
   signatureHelp,
   serverCompletionSource,
@@ -73,7 +72,7 @@ export function connect(
     } finally {
       pending = false;
     }
-    const client = new LSPClient({
+    const client = new EditorClient({
       rootUri: root,
       timeout: 45000,
       extensions: [checkedDiagnostics(language)],

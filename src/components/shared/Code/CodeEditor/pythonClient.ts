@@ -1,7 +1,6 @@
-import { checkedCompletion, checkedDiagnostics } from "./serverResults";
+import { checkedCompletion, checkedDiagnostics, EditorClient } from "./serverResults";
 import { functionReferences, styleReferenceList } from "./functionReferences";
 import {
-  LSPClient,
   hoverTooltips,
   serverCompletionSource,
   renameKeymap,
@@ -24,7 +23,7 @@ export function connect(
   const worker = new Worker(url);
   view.dom.addEventListener("focusin", styleReferenceList);
   const handlers = new Set<(s: string) => void>();
-  const client = new LSPClient({
+  const client = new EditorClient({
     rootUri: "file:///project",
     extensions: [checkedDiagnostics()],
   });

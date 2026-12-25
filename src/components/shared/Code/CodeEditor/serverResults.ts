@@ -1,5 +1,5 @@
 import type { CompletionResult } from "@codemirror/autocomplete";
-import { LSPPlugin, serverDiagnostics } from "@codemirror/lsp-client";
+import { LSPClient, LSPPlugin, serverDiagnostics } from "@codemirror/lsp-client";
 import type { Text } from "@codemirror/state";
 
 type Position = { line: number; character: number };
@@ -61,4 +61,21 @@ export function checkedCompletion(
       return checkedCompletion(map(result, changes), changes.newLength, localLabels);
     }),
   };
+}
+
+// These optional LSP methods accept null. A timeout should leave local
+// completions usable and let CodeMirror dismiss any stale signature.
+const hints = new Set(["textDocument/hover", "textDocument/completion", "textDocument/signatureHelp"]);
+
+export class EditorClient extends LSPClient {
+  override async request<Params, Result>(method: string, params: Params): Promise<Result> {
+    try {
+      return await super.request<Params, Result>(method, params);
+    } catch (error) {
+      if (hints.has(method) && error instanceof Error && error.message === "Request timed out") {
+        return null as Result;
+      }
+      throw error;
+    }
+  }
 }

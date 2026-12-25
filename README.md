@@ -158,6 +158,11 @@ clean IDE checkout. The unprivileged bridge connects to two private systemd
 sockets. Each accepts only a fixed Docker command with an immutable release
 image. Edge allows three simultaneous workers, each limited to 0.85 CPU.
 
+For changes confined to the session supervisor on an already provisioned host,
+run `deploy/install-analysis.sh "$(git rev-parse HEAD)" --worker-only`.
+This updates the supervisor for new sessions without restarting the bridge or
+rebuilding the language-server image.
+
 Install deploy/analysis-limits.conf in the nginx http context and include
 deploy/analysis-nginx.conf in the TLS server for ide.innoprog.ru. Test nginx
 before a graceful reload. The anonymous standalone editor and embedded views
